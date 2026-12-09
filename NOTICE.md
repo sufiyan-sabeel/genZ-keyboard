@@ -51,6 +51,9 @@ under `app/src/main/cpp/whisper.cpp/`. Its licence text is kept next to the sour
 `app/src/main/cpp/whisper.cpp/LICENSE`. The bundled `ggml` tensor library inside that directory is
 part of the same MIT-licensed project.
 
+A per-component table with licences, and a statement of what was *not* reused (the OpenWhispr
+repositories were not used as a source), is kept in [docs/OPEN-SOURCE.md](docs/OPEN-SOURCE.md).
+
 The speech **models** are not bundled with the app. They are downloaded by the user from
 `huggingface.co/ggerganov/whisper.cpp` and are covered by the licence of that repository; the app
 verifies size and SHA-256 before installing them. `OpenAI Whisper` model weights were released by

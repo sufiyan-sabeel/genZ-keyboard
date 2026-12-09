@@ -1,5 +1,9 @@
 import java.util.Properties
 
+// VoiceFlow: нативная часть (whisper.cpp) включена по умолчанию.
+// -PnoWhisperNative — собрать без неё (нужен NDK и ~10 минут первой сборки).
+val withWhisperNative = (project.findProperty("noWhisperNative") as String?)?.toBoolean() != true
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -113,6 +117,29 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+
+    // --- GenZ VoiceFlow: локальное распознавание речи на whisper.cpp ---
+    // Исходники лежат в app/src/main/cpp/whisper.cpp (MIT, см. NOTICE.md), модели в APK не входят:
+    // они скачиваются из настроек и проверяются по SHA-256.
+    if (withWhisperNative) {
+        ndkVersion = "27.0.12077973"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        defaultConfig {
+            externalNativeBuild {
+                cmake {
+                    arguments += listOf("-DANDROID_STL=c++_shared")
+                }
+            }
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
+        }
     }
 
     packaging {

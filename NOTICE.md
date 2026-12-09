@@ -42,3 +42,16 @@ below to be kept.
 Jetpack Compose, AndroidX, Material 3, Coil, Rhino (Mozilla), the Anthropic Java SDK and ML Kit
 are used under their respective licences (Apache 2.0, MPL 2.0 and commercial terms as
 applicable). Their licence texts ship inside the APK metadata where the library provides them.
+
+## whisper.cpp (GenZ VoiceFlow)
+
+On-device speech recognition is provided by **whisper.cpp**, © 2022–2024 Georgi Gerganov and
+contributors, MIT License, vendored at version v1.7.4 (commit 8a9ad7844d6e2a10cddf4b92de4089d7ac2b14a9)
+under `app/src/main/cpp/whisper.cpp/`. Its licence text is kept next to the sources as
+`app/src/main/cpp/whisper.cpp/LICENSE`. The bundled `ggml` tensor library inside that directory is
+part of the same MIT-licensed project.
+
+The speech **models** are not bundled with the app. They are downloaded by the user from
+`huggingface.co/ggerganov/whisper.cpp` and are covered by the licence of that repository; the app
+verifies size and SHA-256 before installing them. `OpenAI Whisper` model weights were released by
+OpenAI under the MIT License.

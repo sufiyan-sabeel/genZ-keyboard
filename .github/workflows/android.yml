@@ -75,10 +75,12 @@ jobs:
           echo "resolved artifacts: $(grep -cE '^[+\\| ]' deps.txt)"
 
       - name: Build F-Droid flavour (no proprietary assets)
-        run: ./gradlew assembleFdroidRelease --stacktrace
+        # R8 на релизной сборке не укладывается в 4 ГБ из gradle.properties, когда рядом
+        # только что собрались четыре ABI whisper.cpp — даём демону больше памяти
+        run: ./gradlew assembleFdroidRelease --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
 
       - name: Build debug APK
-        run: ./gradlew assembleStandardDebug --stacktrace
+        run: ./gradlew assembleStandardDebug --stacktrace -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
 
       - name: Verify APK exists and report details
         run: |

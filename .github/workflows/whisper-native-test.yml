@@ -59,16 +59,18 @@ jobs:
           #define ANDROID_LOG_ERROR 6
           static inline int __android_log_print(int prio, const char *tag, const char *fmt, ...) { (void)prio; (void)tag; (void)fmt; return 0; }
           STUB
+          # пути к архивам зависят от того, куда CMake их положил: ищем, а не угадываем
+          LIBS=$(find build-whisper \( -name "libwhisper.a" -o -name "libggml*.a" \) | sort)
+          echo "static libraries:"; echo "$LIBS"
+          test -n "$LIBS"
+          # --start-group: ggml разбит на несколько архивов с взаимными ссылками
           g++ -shared -fPIC -O2 \
             -I app/src/main/cpp/whisper.cpp/include \
             -I app/src/main/cpp/whisper.cpp/ggml/include \
             -I ci-stub \
             -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/linux" \
             app/src/main/cpp/whisper_jni.cpp \
-            build-whisper/src/libwhisper.a \
-            build-whisper/ggml/src/libggml.a \
-            build-whisper/ggml/src/libggml-base.a \
-            build-whisper/ggml/src/libggml-cpu.a \
+            -Wl,--start-group $LIBS -Wl,--end-group \
             -o libgenzwhisper_host.so -lstdc++ -lm -lpthread
           ls -lh libgenzwhisper_host.so
           nm -D --defined-only libgenzwhisper_host.so | grep WhisperNative

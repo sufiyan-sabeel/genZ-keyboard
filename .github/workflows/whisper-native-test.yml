@@ -62,6 +62,7 @@ jobs:
           # пути к архивам зависят от того, куда CMake их положил: ищем, а не угадываем
           LIBS=$(find build-whisper \( -name "libwhisper.a" -o -name "libggml*.a" \) | sort)
           echo "static libraries:"; echo "$LIBS"
+          if [ -z "$LIBS" ]; then echo "no archives; build output was:"; find build-whisper -name "*.a" -o -name "*.so" | head -20; fi
           test -n "$LIBS"
           # --start-group: ggml разбит на несколько архивов с взаимными ссылками
           g++ -shared -fPIC -O2 \

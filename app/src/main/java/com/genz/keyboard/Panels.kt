@@ -137,6 +137,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.genz.keyboard.voiceflow.VoiceEngineKind
+import com.genz.keyboard.voiceflow.VoiceFlowHost
+import com.genz.keyboard.voiceflow.VoiceFlowPanel
 
 // ============================================================================
 // 9. ПАНЕЛИ: ПЕРЕВОДЧИК, ЭМОДЗИ, GIF, БУФЕР, ГОЛОС
@@ -785,6 +788,13 @@ internal fun VoicePanel(
     font: FontFamily,
     spec: WavySpec
 ) {
+    // Локальный (whisper.cpp) или облачный движок — своя панель; системное распознавание остаётся как было.
+    val flow = VoiceFlowHost.controller
+    if (flow != null && flow.config.engine != VoiceEngineKind.SYSTEM) {
+        VoiceFlowPanel(flow, palette, font, state.language.locale)
+        return
+    }
+
     val listening = voice.listening
     // вращение крутится только во время записи — в покое панель не перерисовывается каждый кадр
     val rotation = remember { Animatable(0f) }

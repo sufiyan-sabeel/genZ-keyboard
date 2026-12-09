@@ -1,0 +1,293 @@
+package com.genz.keyboard.voiceflow
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.genz.keyboard.KeyPalette
+import com.genz.keyboard.PillButton
+import com.genz.keyboard.panelSurface
+import com.genz.keyboard.tr
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/**
+ * Голосовая панель VoiceFlow: запись с волной и таймером, расшифровка, экран проверки текста.
+ * Всё живёт внутри высоты клавиатуры — ничего не открывается поверх других приложений.
+ */
+@Composable
+internal fun VoiceFlowPanel(
+    flow: VoiceFlowController,
+    palette: KeyPalette,
+    font: FontFamily,
+    languageTag: String
+) {
+    val levels = remember { mutableStateListOf<Float>() }
+
+    LaunchedEffect(flow.recording) {
+        if (flow.recording) {
+            levels.clear()
+            while (true) {
+                levels.add(flow.capture.level)
+                if (levels.size > 48) levels.removeAt(0)
+                delay(90)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .panelSurface(palette)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("VoiceFlow"),
+                color = palette.onLetter,
+                fontFamily = font,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                flow.engineLabel.ifEmpty { tr("Голос") },
+                color = palette.muted,
+                fontFamily = font,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        when (flow.phase) {
+            VoiceFlowController.Phase.RESULT -> ResultBody(flow, palette, font)
+            else -> RecorderBody(flow, palette, font, levels.toList(), languageTag)
+        }
+    }
+}
+
+@Composable
+private fun RecorderBody(
+    flow: VoiceFlowController,
+    palette: KeyPalette,
+    font: FontFamily,
+    levels: List<Float>,
+    languageTag: String
+) {
+    val busy = flow.busy
+    val recording = flow.recording
+
+    Box(
+        modifier = Modifier
+            .size(96.dp)
+            .graphicsLayer {
+                val s = if (recording) 1f + flow.capture.level * 0.16f else 1f
+                scaleX = s
+                scaleY = s
+            }
+            .clip(RoundedCornerShape(50))
+            .background(if (recording) palette.accent else palette.func)
+            .clickable {
+                when {
+                    busy -> flow.cancel()
+                    recording -> flow.stopAndTranscribe()
+                    else -> flow.start(languageTag)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = when {
+                busy -> Icons.Outlined.Close
+                recording -> Icons.Outlined.Stop
+                else -> Icons.Outlined.Mic
+            },
+            contentDescription = null,
+            tint = if (recording) palette.onAccent else palette.onFunc,
+            modifier = Modifier.size(40.dp)
+        )
+    }
+
+    if (recording || levels.isNotEmpty()) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(38.dp)) {
+            val barWidth = size.width / 56f
+            levels.forEachIndexed { i, level ->
+                val h = (size.height * (0.12f + level.coerceIn(0f, 1f) * 0.88f))
+                val x = i * barWidth
+                drawRoundRect(
+                    color = palette.accent,
+                    topLeft = androidx.compose.ui.geometry.Offset(x, (size.height - h) / 2f),
+                    size = androidx.compose.ui.geometry.Size(barWidth * 0.6f, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth * 0.3f)
+                )
+            }
+        }
+    } else {
+        Spacer(Modifier.height(38.dp))
+    }
+
+    Text(
+        when {
+            busy -> tr("{0}%", (flow.progress * 100).toInt())
+            recording -> formatDuration(flow.capture.elapsedMs)
+            else -> ""
+        },
+        color = if (recording) palette.accent else palette.muted,
+        fontFamily = font,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 18.sp
+    )
+
+    Text(
+        flow.error ?: flow.status,
+        color = if (flow.error != null) palette.accent else palette.muted,
+        fontFamily = font,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center
+    )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        when {
+            recording -> {
+                PillButton(tr("Готово"), palette.accent, palette.onAccent, font) { flow.stopAndTranscribe() }
+                PillButton(tr("Отмена"), palette.func, palette.onFunc, font) { flow.cancel() }
+            }
+            busy -> PillButton(tr("Отмена"), palette.func, palette.onFunc, font) { flow.cancel() }
+            flow.error != null -> {
+                PillButton(tr("Повторить"), palette.accent, palette.onAccent, font) { flow.retry() }
+                PillButton(tr("Закрыть"), palette.func, palette.onFunc, font) { flow.reset() }
+            }
+            flow.canUndo -> {
+                PillButton(tr("Вернуть как было"), palette.func, palette.onFunc, font) { flow.undoLastInsert() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultBody(flow: VoiceFlowController, palette: KeyPalette, font: FontFamily) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (flow.showOriginal) tr("Как распознано") else tr("После чистки"),
+                color = palette.muted,
+                fontFamily = font,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.width(8.dp))
+            if (flow.original.isNotBlank() && flow.original.trim() != flow.cleaned.trim()) {
+                Text(
+                    if (flow.showOriginal) tr("показать чистый") else tr("показать исходный"),
+                    color = palette.accent,
+                    fontFamily = font,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clickable { flow.toggleOriginal() }
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.panel)
+                .padding(10.dp)
+        ) {
+            BasicTextField(
+                value = flow.draft,
+                onValueChange = { flow.draft = it },
+                textStyle = TextStyle(color = palette.onLetter, fontFamily = font, fontSize = 14.sp),
+                cursorBrush = SolidColor(palette.accent),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            )
+        }
+
+        flow.cleanupNote?.let {
+            Text(it, color = palette.muted, fontFamily = font, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton(tr("Вставить"), palette.accent, palette.onAccent, font) { flow.insert() }
+            SmallIconButton(Icons.Outlined.Refresh, tr("Повторить"), palette, font) { flow.retry() }
+            SmallIconButton(Icons.Outlined.ContentCopy, tr("Копировать"), palette, font) { flow.copyDraft() }
+            SmallIconButton(Icons.Outlined.Close, tr("Закрыть"), palette, font) { flow.reset() }
+        }
+    }
+}
+
+@Composable
+private fun SmallIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    palette: KeyPalette,
+    font: FontFamily,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.func)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = palette.onFunc, modifier = Modifier.size(20.dp))
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val total = (abs(ms) / 1000).toInt()
+    val m = total / 60
+    val s = total % 60
+    return "%d:%02d".format(m, s)
+}

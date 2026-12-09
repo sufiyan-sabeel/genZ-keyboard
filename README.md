@@ -80,6 +80,9 @@ the third-party notices this codebase is legally required to keep are in [LICENS
 - Emoji keyboard with search across four icon styles (Twemoji, Noto, Blobmoji, OpenMoji)
 - Clipboard history with a user-controlled retention window
 - Voice input through the system speech recogniser
+- **GenZ VoiceFlow**: dictation with an on-device engine (whisper.cpp, works offline) or an
+  OpenAI-compatible cloud engine, optional AI clean-up of the transcript, an editable result
+  screen with original/cleaned comparison, and voice commands ("new line", "full stop")
 - Haptic feedback and key sounds, both tunable, both off or on by choice
 - Text shortcuts: type a short trigger, get a longer phrase
 - Emoji suggestions: type "lol", "vibes" or "fire" and the matching emoji is offered as a

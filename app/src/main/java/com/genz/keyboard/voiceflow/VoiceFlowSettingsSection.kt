@@ -1,0 +1,127 @@
+package com.genz.keyboard.voiceflow
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.genz.keyboard.ActionItem
+import com.genz.keyboard.ChoiceItem
+import com.genz.keyboard.SettingsSection
+import com.genz.keyboard.ToggleItem
+import com.genz.keyboard.tr
+import kotlinx.coroutines.launch
+
+/**
+ * Настройки голосового ввода. Читает и пишет свой файл настроек (VoiceFlowPrefs), поэтому
+ * остальные настройки клавиатуры остаются нетронутыми.
+ */
+@Composable
+internal fun VoiceFlowSettingsSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cfg by remember { mutableStateOf(VoiceFlowPrefs.read(context)) }
+    var downloading by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+    fun save(next: VoiceFlowConfig) {
+        VoiceFlowPrefs.write(context, next)
+        cfg = next
+    }
+
+    SettingsSection(tr("Голос (VoiceFlow)")) {
+        ChoiceItem(
+            Icons.Rounded.Mic,
+            "Чем распознавать речь",
+            "Системное — то, что установлено на телефоне. На телефоне — whisper.cpp без интернета. Облако — ключ ИИ",
+            listOf(
+                VoiceEngineKind.SYSTEM.id to tr("Системное"),
+                VoiceEngineKind.LOCAL.id to tr("На телефоне"),
+                VoiceEngineKind.CLOUD.id to tr("Облако")
+            ),
+            cfg.engine.id
+        ) { id -> save(cfg.copy(engine = VoiceEngineKind.from(id))) }
+
+        if (cfg.engine == VoiceEngineKind.LOCAL) {
+            ChoiceItem(
+                Icons.Rounded.CloudDownload,
+                "Модель распознавания",
+                "Больше модель — точнее и медленнее. Скачивается один раз",
+                WhisperModelManager.CATALOG.map { it.id to "${it.title} · ${it.sizeMb} МБ" },
+                cfg.modelId
+            ) { id -> save(cfg.copy(modelId = id)) }
+
+            val model = WhisperModelManager.byId(cfg.modelId)
+            val installed = WhisperModelManager.installed(context, cfg.modelId)
+            if (!installed) {
+                ActionItem(
+                    Icons.Rounded.CloudDownload,
+                    if (downloading == model.id) tr("Скачиваю… {0}%", (downloadProgress * 100).toInt())
+                    else tr("Скачать модель «{0}»", model.title),
+                    model.hint,
+                    onClick = {
+                        if (downloading != null) return@ActionItem
+                        downloading = model.id
+                        downloadProgress = 0f
+                        scope.launch {
+                            runCatching {
+                                WhisperModelManager.download(context, model) { p -> downloadProgress = p }
+                            }
+                            downloading = null
+                            downloadProgress = 0f
+                            // перечитываем: панель покажет «скачана» без ручной перезагрузки экрана
+                            cfg = VoiceFlowPrefs.read(context)
+                        }
+                    }
+                )
+            } else {
+                ActionItem(
+                    Icons.Rounded.Delete,
+                    tr("Модель «{0}» скачана", model.title),
+                    tr("Занято {0} МБ. Удалить можно в любой момент", model.sizeMb),
+                    onClick = {
+                        WhisperModelManager.delete(context, cfg.modelId)
+                        cfg = VoiceFlowPrefs.read(context)
+                    }
+                )
+            }
+        }
+
+        ChoiceItem(
+            Icons.Rounded.Spellcheck,
+            "Чистка расшифровки",
+            "Без чистки — как распознано. Без ИИ — убрать «э-э», повторы и поставить заглавные. ИИ — ещё и знаки, оговорки",
+            listOf(
+                CleanupMode.OFF.id to tr("Выкл"),
+                CleanupMode.LOCAL.id to tr("Без ИИ"),
+                CleanupMode.AI.id to tr("ИИ")
+            ),
+            cfg.cleanup.id
+        ) { id -> save(cfg.copy(cleanup = CleanupMode.from(id))) }
+
+        ToggleItem(
+            Icons.Rounded.RecordVoiceOver,
+            "Голосовые команды",
+            "«Точка», «новая строка», «удали предложение» — только когда команда стоит в конце фразы отдельно",
+            cfg.commands
+        ) { save(cfg.copy(commands = it)) }
+
+        ToggleItem(
+            Icons.Rounded.Translate,
+            "Помнить последнюю расшифровку",
+            "Хранить последний распознанный текст в настройках, чтобы вернуть его после вставки",
+            cfg.keepHistory
+        ) { save(cfg.copy(keepHistory = it)) }
+
+    }
+}

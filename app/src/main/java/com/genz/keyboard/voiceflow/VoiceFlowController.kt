@@ -1,0 +1,306 @@
+package com.genz.keyboard.voiceflow
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.genz.keyboard.AiKeys
+import com.genz.keyboard.KeyboardSettings
+import com.genz.keyboard.tr
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Состояние и весь сценарий голосового ввода: запись → расшифровка → (необязательная) чистка →
+ * проверка голосовых команд → текст на экране или сразу в поле.
+ *
+ * Контроллер не вставляет текст сам: клавиатура даёт ему [insertText] и [runCommand], поэтому
+ * вся работа с полем ввода (курсор, выделение, пароли) остаётся в одном месте — в KeyboardService.
+ */
+class VoiceFlowController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val settingsProvider: () -> KeyboardSettings,
+    private val insertText: (String) -> Unit,
+    private val runCommand: (VoiceCommands.Action) -> Unit
+) {
+
+    enum class Phase { IDLE, RECORDING, TRANSCRIBING, CLEANING, RESULT, ERROR }
+
+    var config by mutableStateOf(VoiceFlowPrefs.read(context))
+        private set
+
+    var phase by mutableStateOf(Phase.IDLE)
+        private set
+
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    /** Что распознал движок — до чистки. */
+    var original by mutableStateOf("")
+        private set
+
+    /** Что получилось после чистки. */
+    var cleaned by mutableStateOf("")
+        private set
+
+    /** Текст в поле результата: пользователь может поправить перед вставкой. */
+    var draft by mutableStateOf("")
+
+    /** Показать исходную расшифровку вместо чистой. */
+    var showOriginal by mutableStateOf(false)
+        private set
+
+    var progress by mutableFloatStateOf(0f)
+        private set
+
+    var status by mutableStateOf("")
+        private set
+
+    var engineLabel by mutableStateOf("")
+        private set
+
+    var cleanupNote by mutableStateOf<String?>(null)
+        private set
+
+    /** Сколько символов вставила последняя диктовка — для «Отменить». */
+    var lastInsertedLength by mutableIntStateOf(0)
+        private set
+
+    var lastInsertedText by mutableStateOf("")
+        private set
+
+    val capture = AudioCapture(context)
+    private var job: Job? = null
+    private var engine: SpeechEngine? = null
+    private var lastAudio: SpeechAudio? = null
+    private var languageTag: String = ""
+
+    val recording: Boolean get() = phase == Phase.RECORDING
+    val busy: Boolean get() = phase == Phase.TRANSCRIBING || phase == Phase.CLEANING
+    val canUndo: Boolean get() = lastInsertedText.isNotEmpty()
+
+    fun reloadConfig() {
+        config = VoiceFlowPrefs.read(context)
+    }
+
+    /** Открыли голосовую панель: сбросить прошлый результат и показать, чем будем распознавать. */
+    fun arm(languageTag: String) {
+        this.languageTag = languageTag
+        reloadConfig()
+        if (phase != Phase.RECORDING) {
+            phase = Phase.IDLE
+            error = null
+            original = ""
+            cleaned = ""
+            draft = ""
+            cleanupNote = null
+            progress = 0f
+        }
+        engineLabel = when (config.engine) {
+            VoiceEngineKind.SYSTEM -> tr("Системное распознавание")
+            VoiceEngineKind.LOCAL -> tr("На телефоне · {0}", WhisperModelManager.byId(config.modelId).title)
+            VoiceEngineKind.CLOUD -> tr("Облако · {0}", cloudName())
+        }
+        status = when (config.engine) {
+            VoiceEngineKind.SYSTEM -> tr("Нажмите на микрофон и говорите")
+            VoiceEngineKind.LOCAL -> tr("Нажмите на микрофон: запись не покидает телефон")
+            VoiceEngineKind.CLOUD -> tr("Нажмите на микрофон: звук уйдёт в {0}", cloudName())
+        }
+    }
+
+    private fun cloudName(): String {
+        val keys = AiKeys.of(settingsProvider())
+        return when {
+            config.cloudBaseUrl.isNotBlank() -> tr("свой сервер")
+            keys.openai.isNotBlank() -> "OpenAI"
+            keys.groq.isNotBlank() -> "Groq"
+            keys.custom.any { it.format == "openai" } -> tr("свой сервис")
+            else -> tr("облако не настроено")
+        }
+    }
+
+    fun start(languageTag: String) {
+        this.languageTag = languageTag
+        reloadConfig()
+        error = null
+        cleanupNote = null
+        progress = 0f
+        if (!capture.hasPermission()) {
+            phase = Phase.ERROR
+            error = tr("Нужен доступ к микрофону")
+            return
+        }
+        val e = engineFor()
+        val reason = e?.notReadyReason()
+        if (e != null && reason != null) {
+            phase = Phase.ERROR
+            error = reason
+            return
+        }
+        if (!capture.start(scope)) {
+            phase = Phase.ERROR
+            error = tr("Микрофон занят другим приложением")
+            return
+        }
+        phase = Phase.RECORDING
+        status = tr("Говорите…")
+    }
+
+    fun stopAndTranscribe() {
+        if (phase != Phase.RECORDING) return
+        val audio = capture.stop()
+        if (audio == null || audio.durationMs < 400L) {
+            phase = Phase.ERROR
+            error = tr("Слишком короткая запись — нажмите и говорите чуть дольше")
+            return
+        }
+        lastAudio = audio
+        transcribe(audio)
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        engine?.cancel()
+        engine?.release()
+        engine = null
+        if (phase == Phase.RECORDING) capture.cancel()
+        phase = Phase.IDLE
+        progress = 0f
+        status = tr("Отменено")
+    }
+
+    fun retry() {
+        val audio = lastAudio
+        if (audio == null) {
+            phase = Phase.IDLE
+            return
+        }
+        transcribe(audio)
+    }
+
+    /** Вставить то, что сейчас в поле результата (с учётом правок пользователя). */
+    fun insert() {
+        val text = draft.trim()
+        if (text.isEmpty()) {
+            phase = Phase.IDLE
+            return
+        }
+        insertText(text)
+        lastInsertedText = text
+        lastInsertedLength = text.length
+        if (config.keepHistory) VoiceFlowPrefs.write(context, config)
+        phase = Phase.IDLE
+        status = tr("Вставлено")
+    }
+
+    fun undoLastInsert() {
+        if (!canUndo) return
+        runCommand(VoiceCommands.Action.UNDO)
+        lastInsertedText = ""
+        lastInsertedLength = 0
+    }
+
+    fun toggleOriginal() {
+        showOriginal = !showOriginal
+        draft = if (showOriginal) original else cleaned
+    }
+
+    fun copyDraft() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        runCatching { cm.setPrimaryClip(ClipData.newPlainText("GenZ Keyboard", draft)) }
+        status = tr("Скопировано")
+    }
+
+    fun reset() {
+        job?.cancel()
+        job = null
+        phase = Phase.IDLE
+        original = ""
+        cleaned = ""
+        draft = ""
+        error = null
+        cleanupNote = null
+        progress = 0f
+    }
+
+    private fun engineFor(): SpeechEngine? = when (config.engine) {
+        VoiceEngineKind.SYSTEM -> null
+        VoiceEngineKind.LOCAL -> WhisperEngine(context, config.modelId)
+        VoiceEngineKind.CLOUD -> CloudSpeechEngine(AiKeys.of(settingsProvider()), config.cloudBaseUrl, config.cloudModel)
+    }
+
+    private fun transcribe(audio: SpeechAudio) {
+        val e = engineFor() ?: run {
+            phase = Phase.ERROR
+            error = tr("Выбранный движок не умеет работать с записью")
+            return
+        }
+        engine?.release()
+        engine = e
+        phase = Phase.TRANSCRIBING
+        progress = 0f
+        status = tr("Распознаю…")
+        job?.cancel()
+        job = scope.launch {
+            try {
+                val raw = e.transcribe(audio, languageTag) { p -> progress = p * 0.8f }
+                original = raw
+                phase = Phase.CLEANING
+                status = tr("Привожу текст в порядок…")
+                val res = VoiceFlowCleanup.clean(
+                    context, raw, languageTag, config.cleanup, AiKeys.of(settingsProvider())
+                )
+                cleaned = res.cleaned
+                cleanupNote = res.note
+                progress = 1f
+
+                // команда в конце фразы исполняется сразу, остальное показываем на проверку
+                val cmd = VoiceCommands.detect(cleaned, config.commands)
+                if (cmd.action != null) {
+                    val head = cmd.text.trim()
+                    if (head.isNotEmpty()) insertText(head)
+                    runCommand(cmd.action)
+                    lastInsertedText = head
+                    lastInsertedLength = head.length
+                    phase = Phase.IDLE
+                    status = tr("Команда выполнена")
+                    return@launch
+                }
+                draft = cleaned
+                showOriginal = false
+                phase = Phase.RESULT
+                status = tr("Проверьте и вставьте")
+            } catch (c: CancellationException) {
+                throw c
+            } catch (v: VoiceFlowException) {
+                if (v.kind == VoiceFlowException.Kind.CANCELLED) {
+                    phase = Phase.IDLE
+                    return@launch
+                }
+                phase = Phase.ERROR
+                error = v.message ?: tr("Распознавание не удалось")
+            } catch (t: Throwable) {
+                phase = Phase.ERROR
+                error = t.message ?: tr("Распознавание не удалось")
+            } finally {
+                progress = 0f
+            }
+        }
+    }
+
+    fun release() {
+        job?.cancel()
+        job = null
+        capture.cancel()
+        engine?.release()
+        engine = null
+    }
+}

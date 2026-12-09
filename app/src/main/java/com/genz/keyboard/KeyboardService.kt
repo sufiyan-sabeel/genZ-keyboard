@@ -33,6 +33,10 @@ import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.genz.keyboard.voiceflow.VoiceCommands
+import com.genz.keyboard.voiceflow.VoiceEngineKind
+import com.genz.keyboard.voiceflow.VoiceFlowController
+import com.genz.keyboard.voiceflow.VoiceFlowHost
 import android.text.InputType
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -182,6 +186,10 @@ class ComposeKeyboardService : InputMethodService(),
     /** Действия для интерфейса: сбой одного нажатия сбрасывает набор, а не роняет клавиатуру. */
     private val safeActions: KeyboardActions = SafeActions(this) { recoverInputState() }
     private lateinit var voice: VoiceInput
+    /** VoiceFlow: запись, распознавание и экран проверки для локального и облачного движков. */
+    private var voiceFlow: VoiceFlowController? = null
+    /** Что вставила последняя диктовка — чтобы «Отменить» убрала ровно это. */
+    private var lastDictation: String = ""
     private var clipboardManager: ClipboardManager? = null
     /** Время копирования последней записи буфера, которую уже видели. */
     private var lastClipStamp = -1L
@@ -744,6 +752,11 @@ class ComposeKeyboardService : InputMethodService(),
         runCatching { unregisterReceiver(powerReceiver) }
         predictionJob?.cancel()
         voice.release()
+        voiceFlow?.let { flow ->
+            VoiceFlowHost.detach(flow)
+            flow.release()
+        }
+        voiceFlow = null
         WordPredictorEngine.flush()
         serviceScope.cancel()
         super.onDestroy()
@@ -2372,7 +2385,10 @@ class ComposeKeyboardService : InputMethodService(),
         if (next == ActivePanel.KEYBOARD) kb.toolbarOpen = false
         if (next == ActivePanel.VOICE) {
             kb.rambler = false
-            voice.start(kb.language)
+            // VoiceFlow (локальный или облачный движок) не пишет сам по себе: сначала панель, потом микрофон
+            val flow = flowOrNull()
+            if (flow != null && flow.config.engine != VoiceEngineKind.SYSTEM) flow.arm(kb.language.locale)
+            else voice.start(kb.language)
         }
         // подсказки переводчика или обычного поля — по тому, куда теперь печатаем
         if (next == ActivePanel.TRANSLATE || old == ActivePanel.TRANSLATE) schedulePredictions()
@@ -2380,6 +2396,11 @@ class ComposeKeyboardService : InputMethodService(),
 
     override fun toggleVoice() {
         HapticsEngine.keyPress(this, inputView, settings, true)
+        val flow = flowOrNull()
+        if (flow != null && flow.config.engine != VoiceEngineKind.SYSTEM) {
+            if (flow.recording) flow.stopAndTranscribe() else flow.start(kb.language.locale)
+            return
+        }
         if (voice.listening) voice.stop() else voice.start(kb.language, kb.rambler)
     }
 
@@ -2473,6 +2494,103 @@ class ComposeKeyboardService : InputMethodService(),
             ic.endBatchEdit()
             expectUnknown()
         }
+    }
+
+    /**
+     * Контроллер VoiceFlow создаётся при первом обращении: клавиатура не должна платить за него
+     * на старте, пока пользователь ни разу не открыл голосовую панель.
+     */
+    private fun flowOrNull(): VoiceFlowController? {
+        if (voiceFlow != null) return voiceFlow
+        val engine = runCatching { VoiceFlowHost.controller }.getOrNull()
+        if (engine != null) {
+            voiceFlow = engine
+            return engine
+        }
+        return runCatching {
+            VoiceFlowController(
+                context = this,
+                scope = serviceScope,
+                settingsProvider = { settings },
+                insertText = { text -> insertDictated(text) },
+                runCommand = { action -> runVoiceCommand(action) }
+            ).also {
+                voiceFlow = it
+                VoiceFlowHost.attach(it)
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Текст от VoiceFlow вставляется как есть: чистка и команды уже отработали в контроллере,
+     * повторно их здесь запускать нельзя — получится двойная правка одного и того же.
+     */
+    private fun insertDictated(text: String) {
+        val ic = currentInputConnection ?: return
+        finishComposing(ic)
+        var t = text.trim()
+        if (t.isEmpty()) return
+        if (kb.shift != ShiftState.OFF && kb.language.hasCase) t = t.replaceFirstChar { it.uppercase() }
+        val before = runCatching { ic.getTextBeforeCursor(1, 0) }.getOrNull()?.lastOrNull()
+        if (before != null && !before.isWhitespace() && before !in "([{«\"'„“") t = " $t"
+        val committed = "$t "
+        commitText(committed)
+        lastDictation = committed
+        if (kb.shift == ShiftState.SINGLE) kb.shift = ShiftState.OFF
+        expectUnknown()
+    }
+
+    /** Голосовые команды: работают только с тем полем, куда сейчас печатаем. */
+    private fun runVoiceCommand(action: VoiceCommands.Action) {
+        val ic = currentInputConnection ?: return
+        when (action) {
+            VoiceCommands.Action.NEW_LINE, VoiceCommands.Action.NEW_PARAGRAPH, VoiceCommands.Action.PERIOD,
+            VoiceCommands.Action.COMMA, VoiceCommands.Action.QUESTION, VoiceCommands.Action.EXCLAMATION -> {
+                VoiceCommands.insertFor(action)?.let { ic.commitText(it, 1) }
+            }
+            VoiceCommands.Action.DELETE_SENTENCE -> deletePreviousSentence(ic)
+            VoiceCommands.Action.DELETE_WORD -> {
+                val before = runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull().orEmpty()
+                val word = Regex("\\s*\\S+\\s*$").find(before)?.value.orEmpty()
+                if (word.isNotEmpty()) ic.deleteSurroundingText(word.length, 0)
+            }
+            VoiceCommands.Action.SELECT_ALL -> runCatching { ic.performContextMenuAction(android.R.id.selectAll) }
+            VoiceCommands.Action.UNDO -> {
+                // сначала пытаемся убрать ровно вставленную диктовку, иначе — обычная отмена в поле
+                val dictation = lastDictation
+                val before = runCatching { ic.getTextBeforeCursor(dictation.length, 0)?.toString() }.getOrNull()
+                if (dictation.isNotEmpty() && before == dictation) {
+                    ic.deleteSurroundingText(dictation.length, 0)
+                    lastDictation = ""
+                } else {
+                    runCatching { ic.performContextMenuAction(android.R.id.undo) }
+                }
+            }
+            VoiceCommands.Action.CLEAR -> {
+                val dictation = lastDictation
+                val before = runCatching { ic.getTextBeforeCursor(dictation.length, 0)?.toString() }.getOrNull()
+                if (dictation.isNotEmpty() && before == dictation) {
+                    ic.deleteSurroundingText(dictation.length, 0)
+                    lastDictation = ""
+                } else deletePreviousSentence(ic)
+            }
+        }
+        expectUnknown()
+    }
+
+    private fun deletePreviousSentence(ic: android.view.inputmethod.InputConnection) {
+        val before = runCatching { ic.getTextBeforeCursor(2000, 0)?.toString() }.getOrNull().orEmpty()
+        if (before.isEmpty()) return
+        val trimmed = before.trimEnd()
+        if (trimmed.isEmpty()) {
+            ic.deleteSurroundingText(before.length, 0)
+            return
+        }
+        val cut = maxOf(
+            trimmed.lastIndexOf('.'), trimmed.lastIndexOf('!'), trimmed.lastIndexOf('?'), trimmed.lastIndexOf('\n')
+        )
+        val count = if (cut >= 0) trimmed.length - cut else trimmed.length
+        ic.deleteSurroundingText(count, 0)
     }
 
     override fun openVoiceFallback() {

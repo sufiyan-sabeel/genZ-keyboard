@@ -48,6 +48,8 @@ jobs:
           echo "Using sdkmanager: $SDKMGR"
           yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
           "$SDKMGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          # GenZ VoiceFlow собирает whisper.cpp через CMake — нужен NDK той же версии, что в build.gradle.kts
+          "$SDKMGR" "ndk;27.0.12077973" "cmake;3.22.1"
           echo "SDK packages installed"
 
       - name: Set up Gradle

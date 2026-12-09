@@ -43,7 +43,7 @@ jobs:
 
       - name: Build whisper.cpp for the host
         run: |
-          cmake -S app/src/main/cpp/whisper.cpp -B build-whisper \
+          cmake -S ci/native-test -B build-whisper \
             -DCMAKE_BUILD_TYPE=Release \
             -DWHISPER_BUILD_EXAMPLES=OFF \
             -DWHISPER_BUILD_TESTS=OFF \

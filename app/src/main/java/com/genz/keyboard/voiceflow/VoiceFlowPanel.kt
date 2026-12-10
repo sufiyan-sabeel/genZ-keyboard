@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.genz.keyboard.KeyPalette
+import com.genz.keyboard.KeyboardActions
+import com.genz.keyboard.VoiceInput
 import com.genz.keyboard.PillButton
 import com.genz.keyboard.panelSurface
 import com.genz.keyboard.tr
@@ -60,7 +62,9 @@ internal fun VoiceFlowPanel(
     flow: VoiceFlowController,
     palette: KeyPalette,
     font: FontFamily,
-    languageTag: String
+    languageTag: String,
+    systemVoice: VoiceInput? = null,
+    actions: KeyboardActions? = null
 ) {
     val levels = remember { mutableStateListOf<Float>() }
 
@@ -104,6 +108,8 @@ internal fun VoiceFlowPanel(
         }
 
         when {
+            flow.config.engine == VoiceEngineKind.SYSTEM ->
+                SystemEngineBody(flow, systemVoice, actions, palette, font, languageTag)
             flow.showHistory -> HistoryBody(flow, palette, font)
             flow.phase == VoiceFlowController.Phase.RESULT -> ResultBody(flow, palette, font)
             else -> RecorderBody(flow, palette, font, levels.toList(), languageTag)
@@ -267,6 +273,72 @@ private fun ResultBody(flow: VoiceFlowController, palette: KeyPalette, font: Fon
             SmallIconButton(Icons.Outlined.ContentCopy, tr("Копировать"), palette, font) { flow.copyDraft() }
             SmallIconButton(Icons.Outlined.Close, tr("Закрыть"), palette, font) { flow.reset() }
         }
+    }
+}
+
+/**
+ * Системный движок внутри панели VoiceFlow: запись и распознавание делает служба телефона,
+ * панель показывает её состояние и даёт путь в настройки. Так голосовой ввод выглядит одинаково
+ * при любом движке, а прежнее поведение не меняется.
+ */
+@Composable
+private fun SystemEngineBody(
+    flow: VoiceFlowController,
+    voice: VoiceInput?,
+    actions: KeyboardActions?,
+    palette: KeyPalette,
+    font: FontFamily,
+    languageTag: String
+) {
+    val listening = voice?.listening == true
+    Box(
+        modifier = Modifier
+            .size(96.dp)
+            .graphicsLayer {
+                val s = if (listening) 1f + (voice?.rms ?: 0f).coerceIn(0f, 10f) / 10f * 0.16f else 1f
+                scaleX = s
+                scaleY = s
+            }
+            .clip(RoundedCornerShape(50))
+            .background(if (listening) palette.accent else palette.func)
+            .clickable {
+                if (voice?.permissionGranted == false) actions?.requestMicPermission() else actions?.toggleVoice()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (listening) Icons.Outlined.Stop else Icons.Outlined.Mic,
+            contentDescription = null,
+            tint = if (listening) palette.onAccent else palette.onFunc,
+            modifier = Modifier.size(40.dp)
+        )
+    }
+
+    Text(
+        voice?.partial?.takeIf { it.isNotEmpty() } ?: voice?.status ?: tr("Нажмите на микрофон и говорите"),
+        color = if (voice?.partial?.isNotEmpty() == true) palette.accent else palette.muted,
+        fontFamily = font,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center
+    )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (voice?.permissionGranted == false) {
+            PillButton(tr("Разрешить микрофон"), palette.accent, palette.onAccent, font) {
+                actions?.requestMicPermission()
+            }
+        } else if (voice?.needsFallback == true) {
+            PillButton(tr("Другой голосовой ввод"), palette.func, palette.onFunc, font) {
+                actions?.openVoiceFallback()
+            }
+        }
+        if (flow.hasHistory) {
+            PillButton(tr("История"), palette.func, palette.onFunc, font) { flow.openHistory() }
+        }
+        PillButton(tr("Настроить"), palette.func, palette.onFunc, font) { actions?.openSettings() }
     }
 }
 

@@ -1,13 +1,18 @@
 package com.genz.keyboard.voiceflow
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,37 +20,71 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.genz.keyboard.ActionItem
+import com.genz.keyboard.AiKeys
 import com.genz.keyboard.ChoiceItem
+import com.genz.keyboard.KeyboardPrefs
+import com.genz.keyboard.KeyboardSettings
 import com.genz.keyboard.SettingsSection
+import com.genz.keyboard.TextInputDialog
 import com.genz.keyboard.ToggleItem
+import com.genz.keyboard.hasMicPermission
 import com.genz.keyboard.tr
 import kotlinx.coroutines.launch
 
 /**
- * Настройки голосового ввода. Читает и пишет свой файл настроек (VoiceFlowPrefs), поэтому
- * остальные настройки клавиатуры остаются нетронутыми.
+ * Страница настроек VoiceFlow (Настройки → Голос (VoiceFlow)).
+ *
+ * Всё, что есть в голосовом вводе, настраивается здесь и переживает перезапуск: страница читает и
+ * пишет собственный файл настроек [VoiceFlowPrefs], а не общий KeyboardSettings.
  */
 @Composable
-internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettings) {
+internal fun VoiceSettingsPage(settings: KeyboardSettings) {
+    VoiceFlowSettingsSection(settings)
+    VoicePrivacySection()
+    VoiceDiagnosticsSection()
+}
+
+@Composable
+internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(VoiceFlowPrefs.read(context)) }
     var downloading by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var urlDialog by remember { mutableStateOf(false) }
+    var micGranted by remember { mutableStateOf(hasMicPermission(context)) }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micGranted = granted
+        if (!granted) Toast.makeText(context, tr("Микрофон не разрешён"), Toast.LENGTH_LONG).show()
+    }
 
     fun save(next: VoiceFlowConfig) {
         VoiceFlowPrefs.write(context, next)
         cfg = next
     }
 
-    SettingsSection(tr("Голос (VoiceFlow)")) {
+    SettingsSection(tr("GenZ VoiceFlow")) {
+        ToggleItem(
+            Icons.Rounded.Mic,
+            "GenZ VoiceFlow",
+            "Голосовая панель в клавиатуре: запись, расшифровка, проверка текста и вставка. Выключено — прежний системный голосовой ввод",
+            cfg.enabled
+        ) { save(cfg.copy(enabled = it)) }
+
+        ActionItem(
+            Icons.Rounded.Mic,
+            if (micGranted) tr("Микрофон разрешён") else tr("Микрофон не разрешён"),
+            if (micGranted) tr("Клавиатура может записывать голос, пока вы говорите")
+            else tr("Нажмите, чтобы разрешить запись — без этого диктовка не работает"),
+            onClick = { if (!micGranted) micLauncher.launch(android.Manifest.permission.RECORD_AUDIO) }
+        )
+
         ChoiceItem(
             Icons.Rounded.Mic,
             "Чем распознавать речь",
-            "Системное — то, что установлено на телефоне. На телефоне — whisper.cpp без интернета. Облако — ключ ИИ",
+            "Системное — служба телефона. На телефоне — whisper.cpp без интернета. Облако — по ключу ИИ",
             listOf(
                 VoiceEngineKind.SYSTEM.id to tr("Системное"),
                 VoiceEngineKind.LOCAL.id to tr("На телефоне"),
@@ -54,7 +93,21 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
             cfg.engine.id
         ) { id -> save(cfg.copy(engine = VoiceEngineKind.from(id))) }
 
-        if (cfg.engine == VoiceEngineKind.LOCAL) {
+        ChoiceItem(
+            Icons.Rounded.Translate,
+            "Язык распознавания",
+            "По умолчанию — язык клавиатуры",
+            LANGUAGE_CHOICES,
+            cfg.languageTag.ifBlank { "auto" }
+        ) { id -> save(cfg.copy(languageTag = if (id == "auto") "" else id)) }
+    }
+
+    if (cfg.engine == VoiceEngineKind.LOCAL) {
+        SettingsSection(tr("Модель на телефоне")) {
+            val model = WhisperModelManager.byId(cfg.modelId)
+            val installed = WhisperModelManager.installed(context, cfg.modelId)
+            val memory = WhisperModelManager.memoryCheck(context, model)
+
             ChoiceItem(
                 Icons.Rounded.CloudDownload,
                 "Модель распознавания",
@@ -63,26 +116,23 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
                 cfg.modelId
             ) { id -> save(cfg.copy(modelId = id)) }
 
-            val model = WhisperModelManager.byId(cfg.modelId)
-            val installed = WhisperModelManager.installed(context, cfg.modelId)
-            // предупреждаем до скачивания, а не после падения нативной библиотеки
-            val memory = WhisperModelManager.memoryCheck(context, model)
             if (!memory.enough) {
-                ActionItem(
-                    Icons.Rounded.Memory,
-                    tr("Недостаточно памяти"),
-                    memory.reason,
-                    onClick = {}
-                )
+                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {})
             }
-            if (!installed) {
+
+            if (downloading == model.id) {
                 ActionItem(
                     Icons.Rounded.CloudDownload,
-                    if (downloading == model.id) tr("Скачиваю… {0}%", (downloadProgress * 100).toInt())
-                    else tr("Скачать модель «{0}»", model.title),
+                    tr("Скачиваю… {0}%", (downloadProgress * 100).toInt()),
+                    tr("Файл проверяется по SHA-256 после загрузки"),
+                    onClick = {}
+                )
+            } else if (!installed) {
+                ActionItem(
+                    Icons.Rounded.CloudDownload,
+                    tr("Скачать модель «{0}»", model.title),
                     model.hint,
                     onClick = {
-                        if (downloading != null) return@ActionItem
                         val storage = WhisperModelManager.storageCheck(context, model)
                         if (storage != null) {
                             Toast.makeText(context, storage, Toast.LENGTH_LONG).show()
@@ -97,13 +147,8 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
                             downloading = null
                             downloadProgress = 0f
                             result.exceptionOrNull()?.let { e ->
-                                Toast.makeText(
-                                    context,
-                                    e.message ?: tr("Не удалось скачать модель"),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                Toast.makeText(context, e.message ?: tr("Не удалось скачать модель"), Toast.LENGTH_LONG).show()
                             }
-                            // перечитываем: панель покажет «скачана» без ручной перезагрузки экрана
                             cfg = VoiceFlowPrefs.read(context)
                         }
                     }
@@ -111,31 +156,21 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
             } else {
                 ActionItem(
                     Icons.Rounded.Delete,
-                    tr("Модель «{0}» скачана", model.title),
-                    tr("Занято {0} МБ. Удалить можно в любой момент", model.sizeMb),
+                    tr("Модель «{0}» скачана и проверена", model.title),
+                    tr("Занято {0} МБ · SHA-256 совпал с ожидаемым. Нажмите, чтобы удалить", model.sizeMb),
                     onClick = {
                         WhisperModelManager.delete(context, cfg.modelId)
+                        Toast.makeText(context, tr("Модель удалена"), Toast.LENGTH_SHORT).show()
                         cfg = VoiceFlowPrefs.read(context)
                     }
                 )
             }
         }
+    }
 
-        ChoiceItem(
-            Icons.Rounded.Spellcheck,
-            "Чистка расшифровки",
-            "Без чистки — как распознано. Без ИИ — убрать «э-э», повторы и поставить заглавные. ИИ — ещё и знаки, оговорки",
-            listOf(
-                CleanupMode.OFF.id to tr("Выкл"),
-                CleanupMode.LOCAL.id to tr("Без ИИ"),
-                CleanupMode.AI.id to tr("ИИ")
-            ),
-            cfg.cleanup.id
-        ) { id -> save(cfg.copy(cleanup = CleanupMode.from(id))) }
-
-        if (cfg.engine == VoiceEngineKind.CLOUD) {
-            // ключ распознавания — это ключ ИИ-сервиса; показываем, чей он, и даём удалить
-            val keys = com.genz.keyboard.AiKeys.of(settings)
+    if (cfg.engine == VoiceEngineKind.CLOUD) {
+        SettingsSection(tr("Облачное распознавание")) {
+            val keys = AiKeys.of(settings)
             val provider = when {
                 keys.openai.isNotBlank() -> "OpenAI" to "openai_key"
                 keys.groq.isNotBlank() -> "Groq" to "groq_key"
@@ -145,13 +180,13 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
             if (provider != null) {
                 ActionItem(
                     Icons.Rounded.Delete,
-                    tr("Удалить сохранённый ключ"),
-                    tr("Сейчас используется ключ {0}. Ключ хранится зашифрованным и удаляется из настроек", provider.first),
+                    tr("Ключ {0} сохранён", provider.first),
+                    tr("Хранится зашифрованным (Android Keystore). Нажмите, чтобы удалить"),
                     onClick = {
                         if (provider.second.isNotEmpty()) {
-                            com.genz.keyboard.KeyboardPrefs.edit(context) { remove(provider.second) }
+                            KeyboardPrefs.edit(context) { remove(provider.second) }
                         } else {
-                            com.genz.keyboard.KeyboardPrefs.edit(context) { remove("ai_custom") }
+                            KeyboardPrefs.edit(context) { remove("ai_custom") }
                         }
                         Toast.makeText(context, tr("Ключ удалён"), Toast.LENGTH_SHORT).show()
                         cfg = VoiceFlowPrefs.read(context)
@@ -161,11 +196,37 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
                 ActionItem(
                     Icons.Rounded.Delete,
                     tr("Ключ не задан"),
-                    tr("Облачное распознавание включится, когда вы добавите ключ OpenAI или Groq в настройках ИИ"),
+                    tr("Добавьте ключ OpenAI или Groq в настройках ИИ — облако включится само"),
                     onClick = {}
                 )
             }
+            ActionItem(
+                Icons.Rounded.CloudDownload,
+                tr("Адрес сервиса"),
+                cfg.cloudBaseUrl.ifBlank { tr("По умолчанию — адрес выбранного ИИ-сервиса") },
+                onClick = { urlDialog = true }
+            )
+            ActionItem(
+                Icons.Rounded.Translate,
+                tr("Модель распознавания"),
+                cfg.cloudModel,
+                onClick = {}
+            )
         }
+    }
+
+    SettingsSection(tr("Текст и команды")) {
+        ChoiceItem(
+            Icons.Rounded.Spellcheck,
+            "Чистка расшифровки",
+            "Без чистки — как распознано. Без ИИ — убрать «э-э» и повторы. ИИ — ещё и знаки, оговорки",
+            listOf(
+                CleanupMode.OFF.id to tr("Выкл"),
+                CleanupMode.LOCAL.id to tr("Без ИИ"),
+                CleanupMode.AI.id to tr("ИИ")
+            ),
+            cfg.cleanup.id
+        ) { id -> save(cfg.copy(cleanup = CleanupMode.from(id))) }
 
         ToggleItem(
             Icons.Rounded.RecordVoiceOver,
@@ -173,29 +234,115 @@ internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettin
             "«Точка», «новая строка», «удали предложение» — только когда команда стоит в конце фразы отдельно",
             cfg.commands
         ) { save(cfg.copy(commands = it)) }
+    }
 
+    SettingsSection(tr("История")) {
         ToggleItem(
             Icons.Rounded.Translate,
-            "Помнить последнюю расшифровку",
-            "Хранить последние расшифровки в настройках телефона (до 20 штук), чтобы вернуть текст после вставки",
+            "Помнить последние расшифровки",
+            "Хранить до 20 последних расшифровок на телефоне, чтобы вернуть текст после вставки",
             cfg.keepHistory
         ) { on ->
             save(cfg.copy(keepHistory = on))
             if (!on) VoiceFlowPrefs.clearHistory(context)
         }
 
-        val historyCount = remember(cfg.keepHistory, cfg.engine) { VoiceFlowPrefs.history(context).size }
-        if (cfg.keepHistory && historyCount > 0) {
+        val historyCount = remember(cfg.keepHistory) { VoiceFlowPrefs.history(context).size }
+        if (cfg.keepHistory) {
             ActionItem(
                 Icons.Rounded.Delete,
-                tr("Очистить историю расшифровок"),
-                tr("Сейчас сохранено: {0}", historyCount),
+                tr("Очистить историю"),
+                if (historyCount == 0) tr("История пуста") else tr("Сейчас сохранено: {0}", historyCount),
                 onClick = {
                     VoiceFlowPrefs.clearHistory(context)
+                    Toast.makeText(context, tr("История очищена"), Toast.LENGTH_SHORT).show()
                     cfg = VoiceFlowPrefs.read(context)
                 }
             )
         }
+    }
 
+    if (urlDialog) {
+        TextInputDialog(
+            tr("Адрес сервиса распознавания"),
+            cfg.cloudBaseUrl,
+            "https://api.openai.com/v1",
+            onDismiss = { urlDialog = false }
+        ) { value ->
+            save(cfg.copy(cloudBaseUrl = value.trim()))
+            urlDialog = false
+        }
     }
 }
+
+@Composable
+private fun VoicePrivacySection() {
+    SettingsSection(tr("Приватность")) {
+        ActionItem(
+            Icons.Rounded.PrivacyTip,
+            tr("Звук не покидает телефон"),
+            tr("В режиме «На телефоне» запись обрабатывается whisper.cpp на устройстве. В облако звук уходит только если вы сами выбрали «Облако»"),
+            onClick = {}
+        )
+        ActionItem(
+            Icons.Rounded.PrivacyTip,
+            tr("Записи не сохраняются"),
+            tr("Аудио живёт в памяти до конца расшифровки и никогда не пишется в файлы. В истории хранится только текст"),
+            onClick = {}
+        )
+    }
+}
+
+@Composable
+private fun VoiceDiagnosticsSection() {
+    val context = LocalContext.current
+    val cfg = remember { VoiceFlowPrefs.read(context) }
+    val model = WhisperModelManager.byId(cfg.modelId)
+    val nativeLoaded = WhisperNative.loaded
+    val installed = WhisperModelManager.installed(context, cfg.modelId)
+    val memory = WhisperModelManager.memoryCheck(context, model)
+    val mic = hasMicPermission(context)
+
+    SettingsSection(tr("Диагностика")) {
+        ActionItem(
+            Icons.Rounded.Troubleshoot,
+            if (nativeLoaded) tr("whisper.cpp загружен") else tr("whisper.cpp недоступен"),
+            if (nativeLoaded) tr("Нативная библиотека в этой сборке есть и загружается")
+            else tr("В этой сборке нет libgenzwhisper.so — локальное распознавание не заработает"),
+            onClick = {}
+        )
+        ActionItem(
+            Icons.Rounded.CloudDownload,
+            if (installed) tr("Модель «{0}» на месте", model.title) else tr("Модель «{0}» не скачана", model.title),
+            if (installed) tr("Размер совпадает с ожидаемым ({0} МБ)", model.sizeMb)
+            else tr("Откройте раздел модели выше и скачайте её"),
+            onClick = {}
+        )
+        ActionItem(
+            Icons.Rounded.Memory,
+            if (memory.enough) tr("Памяти хватает") else tr("Памяти не хватает"),
+            tr("Нужно {0} МБ, свободно {1} МБ", memory.requiredBytes / (1024 * 1024), memory.availableBytes / (1024 * 1024)),
+            onClick = {}
+        )
+        ActionItem(
+            Icons.Rounded.Mic,
+            if (mic) tr("Разрешение на микрофон есть") else tr("Разрешения на микрофон нет"),
+            null,
+            onClick = {}
+        )
+    }
+}
+
+/** Языки, которые реально имеет смысл предлагать: остальное — язык клавиатуры. */
+private val LANGUAGE_CHOICES: List<Pair<String, String>> = listOf(
+    "auto" to "Как на клавиатуре",
+    "ru-RU" to "Русский",
+    "en-US" to "English (US)",
+    "en-GB" to "English (UK)",
+    "hi-IN" to "हिन्दी",
+    "es-ES" to "Español",
+    "de-DE" to "Deutsch",
+    "fr-FR" to "Français",
+    "uk-UA" to "Українська",
+    "tr-TR" to "Türkçe"
+)

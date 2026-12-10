@@ -38,6 +38,8 @@ enum class CleanupMode(val id: String) {
  * голосовые настройки читаются только при открытии голосовой панели.
  */
 data class VoiceFlowConfig(
+    /** Главный выключатель: снят — в клавиатуре остаётся прежний системный голосовой ввод. */
+    val enabled: Boolean = true,
     val engine: VoiceEngineKind = VoiceEngineKind.SYSTEM,
     /** "" — язык клавиатуры; иначе тег BCP-47 ("ru-RU", "en-US"). */
     val languageTag: String = "",
@@ -92,6 +94,7 @@ object VoiceFlowPrefs {
     fun read(context: Context): VoiceFlowConfig {
         val p = prefs(context)
         return VoiceFlowConfig(
+            enabled = p.getBoolean("enabled", true),
             engine = VoiceEngineKind.from(p.getString("engine", null)),
             languageTag = p.getString("language", "") ?: "",
             modelId = p.getString("model", "tiny") ?: "tiny",
@@ -105,6 +108,7 @@ object VoiceFlowPrefs {
 
     fun write(context: Context, cfg: VoiceFlowConfig) {
         prefs(context).edit()
+            .putBoolean("enabled", cfg.enabled)
             .putString("engine", cfg.engine.id)
             .putString("language", cfg.languageTag)
             .putString("model", cfg.modelId)

@@ -788,10 +788,11 @@ internal fun VoicePanel(
     font: FontFamily,
     spec: WavySpec
 ) {
-    // Локальный (whisper.cpp) или облачный движок — своя панель; системное распознавание остаётся как было.
+    // VoiceFlow — это и есть голосовая панель клавиатуры. При системном движке внутри неё
+    // работает прежнее распознавание, поэтому пользователь видит голосовой ввод в любом случае.
     val flow = VoiceFlowHost.controller
-    if (flow != null && flow.config.engine != VoiceEngineKind.SYSTEM) {
-        VoiceFlowPanel(flow, palette, font, state.language.locale)
+    if (flow != null && flow.config.enabled) {
+        VoiceFlowPanel(flow, palette, font, state.language.locale, voice, actions)
         return
     }
 

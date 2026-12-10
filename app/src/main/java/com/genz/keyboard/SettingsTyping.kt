@@ -133,7 +133,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-import com.genz.keyboard.voiceflow.VoiceFlowSettingsSection
 
 // ============================================================================
 // НАСТРОЙКИ: НАБОР ТЕКСТА, ЖЕСТЫ, БУФЕР ОБМЕНА, ОТКЛИК
@@ -283,8 +282,6 @@ internal fun TypingPage(settings: KeyboardSettings, part: SettingsPage) {
             "Как Rambler в Pixel: из голосового ввода убираются «э-э», повторы и оговорки, расставляются знаки. Нужен ключ ИИ",
             settings.aiVoiceCleanup
         ) { KeyboardPrefs.edit(context) { putBoolean("ai_voice_cleanup", it) } }
-
-        VoiceFlowSettingsSection(settings)
     }
     keyDialog?.let { k ->
         val (title, current, hint) = when (k) {

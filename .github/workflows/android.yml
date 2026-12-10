@@ -88,6 +88,8 @@ jobs:
           ls -lh "$APK"
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           "$ANDROID_HOME/build-tools/$BT/aapt2" dump badging "$APK" | head -5
+          # копия до сборки arm64-варианта: та перезаписывает каталог outputs
+          mkdir -p ci-out && cp "$APK" ci-out/
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Verify the two flavours differ as intended
@@ -128,7 +130,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: genz-keyboard-debug-apk
-          path: app/build/outputs/apk/standard/debug/*.apk
+          path: ci-out/*.apk
           if-no-files-found: error
           retention-days: 30
 

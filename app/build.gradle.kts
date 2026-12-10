@@ -3,6 +3,8 @@ import java.util.Properties
 // VoiceFlow: нативная часть (whisper.cpp) включена по умолчанию.
 // -PnoWhisperNative — собрать без неё (нужен NDK и ~10 минут первой сборки).
 val withWhisperNative = (project.findProperty("noWhisperNative") as String?)?.toBoolean() != true
+// -PabiSplit=arm64-v8a собирает отдельный APK только под это ABI (для проверки на телефоне).
+val abiSplit = (project.findProperty("abiSplit") as String?)?.takeIf { it.isNotBlank() }
 
 plugins {
     id("com.android.application")
@@ -55,6 +57,17 @@ android {
             keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD")
             enableV2Signing = true
             enableV3Signing = true
+        }
+    }
+
+    if (abiSplit != null) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include(abiSplit)
+                isUniversalApk = false
+            }
         }
     }
 

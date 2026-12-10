@@ -91,4 +91,31 @@ object VoiceFlowPrefs {
         write(context, next)
         return next
     }
+
+    // --- история расшифровок (только при включённом «Помнить последнюю расшифровку») ---
+
+    private const val HISTORY_KEY = "history"
+    private const val HISTORY_MAX = 20
+
+    /** Последние расшифровки, новые первыми. Пусто — истории нет или она выключена. */
+    fun history(context: Context): List<String> {
+        val raw = prefs(context).getString(HISTORY_KEY, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                array.optString(i).takeIf { it.isNotBlank() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addHistory(context: Context, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val next = (listOf(clean) + history(context)).distinct().take(HISTORY_MAX)
+        prefs(context).edit().putString(HISTORY_KEY, org.json.JSONArray(next).toString()).apply()
+    }
+
+    fun clearHistory(context: Context) {
+        prefs(context).edit().remove(HISTORY_KEY).apply()
+    }
 }

@@ -1,5 +1,6 @@
 package com.genz.keyboard.voiceflow
 
+import android.app.ActivityManager
 import android.content.Context
 import com.genz.keyboard.tr
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,53 @@ object WhisperModelManager {
     )
 
     fun byId(id: String): Model = CATALOG.firstOrNull { it.id == id } ?: CATALOG.first()
+
+    /**
+     * Хватит ли памяти на модель.
+     *
+     * whisper.cpp держит в памяти веса (размер файла) и рабочие буферы графа — на практике это
+     * примерно в полтора раза больше файла. Плюс запас, чтобы клавиатура не оказалась первым
+     * кандидатом на выгрузку системой. Проверка бесплатная, поэтому её можно звать перед показом
+     * кнопки записи, а не после падения нативной библиотеки.
+     */
+    data class MemoryCheck(
+        val availableBytes: Long,
+        val requiredBytes: Long,
+        val enough: Boolean,
+        val reason: String? = null
+    )
+
+    fun memoryCheck(context: Context, model: Model): MemoryCheck {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return MemoryCheck(0, 0, enough = true)
+        val info = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        // веса + буферы графа + запас для самой клавиатуры
+        val required = model.sizeBytes + model.sizeBytes / 2 + 256L * 1024 * 1024
+        val available = info.availMem
+        val enough = available >= required && !info.lowMemory
+        val reason = when {
+            enough -> null
+            info.lowMemory -> tr(
+                "Телефон на пределе памяти. Модель «{0}» не запустится: закройте лишние приложения",
+                model.title
+            )
+            else -> tr(
+                "Для модели «{0}» нужно около {1} МБ, свободно {2} МБ",
+                model.title, required / (1024 * 1024), available / (1024 * 1024)
+            )
+        }
+        return MemoryCheck(available, required, enough, reason)
+    }
+
+    /** Сколько места нужно под скачивание: файл плюс недокачанный .part на время загрузки. */
+    fun storageCheck(context: Context, model: Model): String? {
+        val free = context.filesDir.usableSpace
+        val needed = model.sizeBytes * 2
+        return if (free < needed) {
+            tr("Для скачивания нужно {0} МБ, свободно {1} МБ", needed / (1024 * 1024), free / (1024 * 1024))
+        } else null
+    }
 
     fun dir(context: Context): File = File(context.filesDir, "whisper").apply { mkdirs() }
 

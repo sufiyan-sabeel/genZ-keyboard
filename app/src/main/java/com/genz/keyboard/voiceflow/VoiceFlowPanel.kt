@@ -207,6 +207,9 @@ private fun RecorderBody(
             flow.canUndo -> {
                 PillButton(tr("Вернуть как было"), palette.func, palette.onFunc, font) { flow.undoLastInsert() }
             }
+            flow.hasHistory -> {
+                PillButton(tr("Последняя расшифровка"), palette.func, palette.onFunc, font) { flow.restoreLast() }
+            }
         }
     }
 }

@@ -16,7 +16,14 @@ namespace {
 struct Engine {
     whisper_context *ctx = nullptr;
     int threads = 4;
+    // ставится из Java при отмене: whisper_full проверяет его между кусками аудио
+    volatile bool abort = false;
 };
+
+bool abort_callback(void *user_data) {
+    auto *engine = static_cast<Engine *>(user_data);
+    return engine != nullptr && engine->abort;
+}
 
 }  // namespace
 
@@ -67,6 +74,8 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
         }
     }
 
+    engine->abort = false;
+
     whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.print_progress = false;
     params.print_realtime = false;
@@ -77,6 +86,9 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
     params.language = lang.c_str();
     params.no_context = true;
     params.single_segment = false;
+    // отмена: пользователь нажал «Отмена» — распознавание останавливается на ближайшей проверке
+    params.abort_callback = abort_callback;
+    params.abort_callback_user_data = engine;
 
     if (whisper_full(engine->ctx, params, samples.data(), static_cast<int>(n)) != 0) {
         LOGE("whisper_full вернул ошибку");
@@ -92,6 +104,13 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
         out += text;
     }
     return env->NewStringUTF(out.c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_genz_keyboard_voiceflow_WhisperNative_cancel(JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+    auto *engine = reinterpret_cast<Engine *>(handle);
+    if (engine == nullptr) return;
+    engine->abort = true;
 }
 
 JNIEXPORT void JNICALL

@@ -3,6 +3,7 @@ package com.genz.keyboard.voiceflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Spellcheck
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.genz.keyboard.ActionItem
 import com.genz.keyboard.ChoiceItem
@@ -63,6 +65,16 @@ internal fun VoiceFlowSettingsSection() {
 
             val model = WhisperModelManager.byId(cfg.modelId)
             val installed = WhisperModelManager.installed(context, cfg.modelId)
+            // предупреждаем до скачивания, а не после падения нативной библиотеки
+            val memory = WhisperModelManager.memoryCheck(context, model)
+            if (!memory.enough) {
+                ActionItem(
+                    Icons.Rounded.Memory,
+                    tr("Недостаточно памяти"),
+                    memory.reason,
+                    onClick = {}
+                )
+            }
             if (!installed) {
                 ActionItem(
                     Icons.Rounded.CloudDownload,
@@ -71,14 +83,26 @@ internal fun VoiceFlowSettingsSection() {
                     model.hint,
                     onClick = {
                         if (downloading != null) return@ActionItem
+                        val storage = WhisperModelManager.storageCheck(context, model)
+                        if (storage != null) {
+                            Toast.makeText(context, storage, Toast.LENGTH_LONG).show()
+                            return@ActionItem
+                        }
                         downloading = model.id
                         downloadProgress = 0f
                         scope.launch {
-                            runCatching {
+                            val result = runCatching {
                                 WhisperModelManager.download(context, model) { p -> downloadProgress = p }
                             }
                             downloading = null
                             downloadProgress = 0f
+                            result.exceptionOrNull()?.let { e ->
+                                Toast.makeText(
+                                    context,
+                                    e.message ?: tr("Не удалось скачать модель"),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                             // перечитываем: панель покажет «скачана» без ручной перезагрузки экрана
                             cfg = VoiceFlowPrefs.read(context)
                         }
@@ -119,9 +143,25 @@ internal fun VoiceFlowSettingsSection() {
         ToggleItem(
             Icons.Rounded.Translate,
             "Помнить последнюю расшифровку",
-            "Хранить последний распознанный текст в настройках, чтобы вернуть его после вставки",
+            "Хранить последние расшифровки в настройках телефона (до 20 штук), чтобы вернуть текст после вставки",
             cfg.keepHistory
-        ) { save(cfg.copy(keepHistory = it)) }
+        ) { on ->
+            save(cfg.copy(keepHistory = on))
+            if (!on) VoiceFlowPrefs.clearHistory(context)
+        }
+
+        val historyCount = remember(cfg.keepHistory, cfg.engine) { VoiceFlowPrefs.history(context).size }
+        if (cfg.keepHistory && historyCount > 0) {
+            ActionItem(
+                Icons.Rounded.Delete,
+                tr("Очистить историю расшифровок"),
+                tr("Сейчас сохранено: {0}", historyCount),
+                onClick = {
+                    VoiceFlowPrefs.clearHistory(context)
+                    cfg = VoiceFlowPrefs.read(context)
+                }
+            )
+        }
 
     }
 }

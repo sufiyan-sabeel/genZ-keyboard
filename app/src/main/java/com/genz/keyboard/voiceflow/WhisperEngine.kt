@@ -22,6 +22,9 @@ object WhisperNative {
     /** Распознать PCM 16 кГц моно в float [-1..1]. Пустая строка — речь не найдена. */
     external fun transcribe(ctx: Long, pcm: FloatArray, language: String): String
 
+    /** Попросить текущее распознавание остановиться: whisper_full проверяет флаг между кусками. */
+    external fun cancel(ctx: Long)
+
     external fun free(ctx: Long)
 }
 
@@ -38,15 +41,20 @@ class WhisperEngine(private val context: Context, private val modelId: String) :
 
     private var handle: Long = 0L
     private var loadedModel: File? = null
+    @Volatile private var cancelled = false
 
     override fun ready(): Boolean = WhisperNative.loaded && WhisperModelManager.installed(context, modelId)
 
-    override fun notReadyReason(): String? = when {
-        !WhisperNative.loaded ->
-            tr("В этой сборке нет нативной библиотеки whisper.cpp — локальное распознавание недоступно")
-        !WhisperModelManager.installed(context, modelId) ->
-            tr("Модель «{0}» не скачана: Настройки → Голос → Модели", WhisperModelManager.byId(modelId).title)
-        else -> null
+    override fun notReadyReason(): String? {
+        if (!WhisperNative.loaded) {
+            return tr("В этой сборке нет нативной библиотеки whisper.cpp — локальное распознавание недоступно")
+        }
+        val model = WhisperModelManager.byId(modelId)
+        if (!WhisperModelManager.installed(context, modelId)) {
+            return tr("Модель «{0}» не скачана: Настройки → Голос → Модели", model.title)
+        }
+        val memory = WhisperModelManager.memoryCheck(context, model)
+        return if (memory.enough) null else memory.reason
     }
 
     private fun ensureLoaded(): Long {
@@ -57,11 +65,19 @@ class WhisperEngine(private val context: Context, private val modelId: String) :
             handle = 0L
         }
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
-        val created = WhisperNative.init(file.absolutePath, threads)
+        // нативный код может не получить память: это не повод ронять клавиатуру
+        val created = try {
+            WhisperNative.init(file.absolutePath, threads)
+        } catch (o: OutOfMemoryError) {
+            throw VoiceFlowException(
+                VoiceFlowException.Kind.MODEL_MISSING,
+                tr("Не хватает памяти для модели «{0}». Возьмите модель поменьше", WhisperModelManager.byId(modelId).title)
+            )
+        }
         if (created == 0L) {
             throw VoiceFlowException(
                 VoiceFlowException.Kind.MODEL_MISSING,
-                tr("Не удалось загрузить модель распознавания")
+                tr("Не удалось загрузить модель распознавания — возможно, не хватает памяти")
             )
         }
         handle = created
@@ -71,6 +87,7 @@ class WhisperEngine(private val context: Context, private val modelId: String) :
 
     override suspend fun transcribe(audio: SpeechAudio, languageTag: String, onProgress: (Float) -> Unit): String =
         withContext(Dispatchers.Default) {
+            cancelled = false
             onProgress(0.05f)
             val ctx = ensureLoaded()
             onProgress(0.15f)
@@ -78,20 +95,33 @@ class WhisperEngine(private val context: Context, private val modelId: String) :
                 throw VoiceFlowException(VoiceFlowException.Kind.EMPTY, tr("Ничего не записалось"))
             }
             val lang = languageTag.substringBefore('-').lowercase()
-            val text = runCatching { WhisperNative.transcribe(ctx, audio.toFloats(), lang) }
-                .getOrElse { e ->
-                    if (e is VoiceFlowException) throw e
-                    throw VoiceFlowException(
-                        VoiceFlowException.Kind.UNKNOWN,
-                        e.message ?: tr("Распознавание не удалось")
-                    )
-                }
+            val text = try {
+                WhisperNative.transcribe(ctx, audio.toFloats(), lang)
+            } catch (o: OutOfMemoryError) {
+                throw VoiceFlowException(
+                    VoiceFlowException.Kind.MODEL_MISSING,
+                    tr("Не хватает памяти для распознавания. Возьмите модель поменьше")
+                )
+            } catch (e: VoiceFlowException) {
+                throw e
+            } catch (e: Throwable) {
+                throw VoiceFlowException(
+                    VoiceFlowException.Kind.UNKNOWN,
+                    e.message ?: tr("Распознавание не удалось")
+                )
+            }
+            if (cancelled) throw VoiceFlowException(VoiceFlowException.Kind.CANCELLED, tr("Отменено"))
             onProgress(1f)
             if (text.isBlank()) {
                 throw VoiceFlowException(VoiceFlowException.Kind.EMPTY, tr("Речь не распознана"))
             }
             text.trim()
         }
+
+    override fun cancel() {
+        cancelled = true
+        if (handle != 0L) runCatching { WhisperNative.cancel(handle) }
+    }
 
     override fun release() {
         if (handle != 0L) {

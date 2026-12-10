@@ -76,6 +76,10 @@ class VoiceFlowController(
     var lastInsertedText by mutableStateOf("")
         private set
 
+    /** Есть что вернуть из истории (только когда «Помнить последнюю расшифровку» включено). */
+    var hasHistory by mutableStateOf(false)
+        private set
+
     val capture = AudioCapture(context)
     private var job: Job? = null
     private var engine: SpeechEngine? = null
@@ -94,7 +98,9 @@ class VoiceFlowController(
     fun arm(languageTag: String) {
         this.languageTag = languageTag
         reloadConfig()
-        if (phase != Phase.RECORDING) {
+        // правки в поле результата и сама расшифровка переживают закрытие панели:
+        // сбрасываем только ошибку и запись, а не то, что пользователь уже поправил руками
+        if (phase != Phase.RECORDING && phase != Phase.RESULT) {
             phase = Phase.IDLE
             error = null
             original = ""
@@ -103,6 +109,7 @@ class VoiceFlowController(
             cleanupNote = null
             progress = 0f
         }
+        hasHistory = config.keepHistory && VoiceFlowPrefs.history(context).isNotEmpty()
         engineLabel = when (config.engine) {
             VoiceEngineKind.SYSTEM -> tr("Системное распознавание")
             VoiceEngineKind.LOCAL -> tr("На телефоне · {0}", WhisperModelManager.byId(config.modelId).title)
@@ -208,6 +215,19 @@ class VoiceFlowController(
         lastInsertedLength = 0
     }
 
+    /** Вернуть последнюю расшифровку из истории в поле результата. */
+    fun restoreLast() {
+        val last = VoiceFlowPrefs.history(context).firstOrNull() ?: return
+        original = last
+        cleaned = last
+        draft = last
+        showOriginal = false
+        cleanupNote = null
+        error = null
+        phase = Phase.RESULT
+        status = tr("Последняя расшифровка")
+    }
+
     fun toggleOriginal() {
         showOriginal = !showOriginal
         draft = if (showOriginal) original else cleaned
@@ -276,6 +296,10 @@ class VoiceFlowController(
                 }
                 draft = cleaned
                 showOriginal = false
+                if (config.keepHistory) {
+                    VoiceFlowPrefs.addHistory(context, cleaned)
+                    hasHistory = true
+                }
                 phase = Phase.RESULT
                 status = tr("Проверьте и вставьте")
             } catch (c: CancellationException) {
@@ -287,6 +311,12 @@ class VoiceFlowController(
                 }
                 phase = Phase.ERROR
                 error = v.message ?: tr("Распознавание не удалось")
+            } catch (o: OutOfMemoryError) {
+                // не хватило памяти на распознавание: движок освобождаем, клавиатура продолжает работать
+                engine?.release()
+                engine = null
+                phase = Phase.ERROR
+                error = tr("Не хватает памяти для распознавания. Возьмите модель поменьше в настройках")
             } catch (t: Throwable) {
                 phase = Phase.ERROR
                 error = t.message ?: tr("Распознавание не удалось")

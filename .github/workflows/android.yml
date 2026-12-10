@@ -110,6 +110,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Build arm64-only debug APK (для проверки на телефоне)
+        run: |
+          ./gradlew assembleStandardDebug -PabiSplit=arm64-v8a --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          ls -lh app/build/outputs/apk/standard/debug/
+
+      - name: Upload arm64 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: genz-keyboard-arm64-apk
+          path: app/build/outputs/apk/standard/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

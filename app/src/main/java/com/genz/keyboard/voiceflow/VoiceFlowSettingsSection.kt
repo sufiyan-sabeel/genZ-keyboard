@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * остальные настройки клавиатуры остаются нетронутыми.
  */
 @Composable
-internal fun VoiceFlowSettingsSection() {
+internal fun VoiceFlowSettingsSection(settings: com.genz.keyboard.KeyboardSettings) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(VoiceFlowPrefs.read(context)) }
@@ -132,6 +132,40 @@ internal fun VoiceFlowSettingsSection() {
             ),
             cfg.cleanup.id
         ) { id -> save(cfg.copy(cleanup = CleanupMode.from(id))) }
+
+        if (cfg.engine == VoiceEngineKind.CLOUD) {
+            // ключ распознавания — это ключ ИИ-сервиса; показываем, чей он, и даём удалить
+            val keys = com.genz.keyboard.AiKeys.of(settings)
+            val provider = when {
+                keys.openai.isNotBlank() -> "OpenAI" to "openai_key"
+                keys.groq.isNotBlank() -> "Groq" to "groq_key"
+                keys.custom.any { it.format == "openai" } -> tr("свой сервис") to ""
+                else -> null
+            }
+            if (provider != null) {
+                ActionItem(
+                    Icons.Rounded.Delete,
+                    tr("Удалить сохранённый ключ"),
+                    tr("Сейчас используется ключ {0}. Ключ хранится зашифрованным и удаляется из настроек", provider.first),
+                    onClick = {
+                        if (provider.second.isNotEmpty()) {
+                            com.genz.keyboard.KeyboardPrefs.edit(context) { remove(provider.second) }
+                        } else {
+                            com.genz.keyboard.KeyboardPrefs.edit(context) { remove("ai_custom") }
+                        }
+                        Toast.makeText(context, tr("Ключ удалён"), Toast.LENGTH_SHORT).show()
+                        cfg = VoiceFlowPrefs.read(context)
+                    }
+                )
+            } else {
+                ActionItem(
+                    Icons.Rounded.Delete,
+                    tr("Ключ не задан"),
+                    tr("Облачное распознавание включится, когда вы добавите ключ OpenAI или Groq в настройках ИИ"),
+                    onClick = {}
+                )
+            }
+        }
 
         ToggleItem(
             Icons.Rounded.RecordVoiceOver,

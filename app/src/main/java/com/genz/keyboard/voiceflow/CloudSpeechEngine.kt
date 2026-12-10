@@ -19,6 +19,24 @@ import java.util.UUID
  * хранилища секретов здесь не нужно. Ничего не отправляется, пока пользователь сам не выбрал
  * облачный движок в настройках и не нажал микрофон.
  */
+/**
+ * Разбор ответа облачного сервиса. Отдельно от движка, чтобы правила можно было покрыть тестом
+ * без сети и без Android.
+ */
+object CloudFailureRules {
+
+    enum class Reason { AUTH, NOT_FOUND, RATE_LIMIT, SERVER, REQUEST, UNKNOWN }
+
+    fun classify(code: Int): Reason = when {
+        code == 401 || code == 403 -> Reason.AUTH
+        code == 404 || code == 405 -> Reason.NOT_FOUND
+        code == 429 -> Reason.RATE_LIMIT
+        code in 400..499 -> Reason.REQUEST
+        code >= 500 -> Reason.SERVER
+        else -> Reason.UNKNOWN
+    }
+}
+
 class CloudSpeechEngine(
     private val keys: AiKeys,
     private val baseUrlOverride: String,
@@ -112,11 +130,27 @@ class CloudSpeechEngine(
                 if (cancelled) throw VoiceFlowException(VoiceFlowException.Kind.CANCELLED, tr("Отменено"))
                 if (code !in 200..299) {
                     val err = runCatching { conn.errorStream?.bufferedReader()?.use { r -> r.readText() } }.getOrNull()
-                    val short = err?.let { runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull() }
-                        ?.takeIf { it.isNotBlank() }
+                    val server = err?.let {
+                        runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull()
+                    }?.takeIf { it.isNotBlank() }
+                    // «что случилось» и «что делать» — разными словами, а не одним «ошибка сети»
+                    val advice = when (CloudFailureRules.classify(code)) {
+                        CloudFailureRules.Reason.AUTH ->
+                            tr("Ключ {0} не принят. Проверьте ключ в настройках ИИ", ep.name)
+                        CloudFailureRules.Reason.NOT_FOUND ->
+                            tr("{0}: адрес распознавания не найден. Проверьте адрес сервиса", ep.name)
+                        CloudFailureRules.Reason.RATE_LIMIT ->
+                            tr("{0}: слишком много запросов. Подождите минуту", ep.name)
+                        CloudFailureRules.Reason.SERVER ->
+                            tr("{0}: сервис недоступен ({1}). Попробуйте позже", ep.name, code)
+                        CloudFailureRules.Reason.REQUEST ->
+                            tr("{0}: запрос отклонён ({1})", ep.name, code)
+                        CloudFailureRules.Reason.UNKNOWN ->
+                            tr("{0}: сервер ответил {1}", ep.name, code)
+                    }
                     throw VoiceFlowException(
                         VoiceFlowException.Kind.NETWORK,
-                        short ?: tr("{0}: сервер ответил {1}", ep.name, code)
+                        if (server != null) "$advice — $server" else advice
                     )
                 }
                 val raw = conn.inputStream.bufferedReader().use { it.readText() }

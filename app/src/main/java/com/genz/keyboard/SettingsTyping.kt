@@ -284,7 +284,7 @@ internal fun TypingPage(settings: KeyboardSettings, part: SettingsPage) {
             settings.aiVoiceCleanup
         ) { KeyboardPrefs.edit(context) { putBoolean("ai_voice_cleanup", it) } }
 
-        VoiceFlowSettingsSection()
+        VoiceFlowSettingsSection(settings)
     }
     keyDialog?.let { k ->
         val (title, current, hint) = when (k) {

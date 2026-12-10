@@ -50,8 +50,16 @@ class VoiceFlowController(
     var cleaned by mutableStateOf("")
         private set
 
+    private var draftState by mutableStateOf("")
+
     /** Текст в поле результата: пользователь может поправить перед вставкой. */
-    var draft by mutableStateOf("")
+    var draft: String
+        get() = draftState
+        set(value) {
+            draftState = value
+            // черновик переживает и закрытие панели, и перезапуск клавиатуры
+            VoiceFlowPrefs.saveDraft(context, VoiceFlowPrefs.Draft(value, original, cleaned))
+        }
 
     /** Показать исходную расшифровку вместо чистой. */
     var showOriginal by mutableStateOf(false)
@@ -80,11 +88,35 @@ class VoiceFlowController(
     var hasHistory by mutableStateOf(false)
         private set
 
+    /** Открыта панель истории расшифровок. */
+    var showHistory by mutableStateOf(false)
+        private set
+
+    var historyItems by mutableStateOf<List<String>>(emptyList())
+        private set
+
     val capture = AudioCapture(context)
     private var job: Job? = null
     private var engine: SpeechEngine? = null
     private var lastAudio: SpeechAudio? = null
     private var languageTag: String = ""
+
+    init {
+        restoreDraft()
+    }
+
+    /**
+     * Вернуть недописанный результат после перезапуска клавиатуры. Вставляем только на экран:
+     * в поле ничего не пишется, поэтому задвоить текст невозможно.
+     */
+    private fun restoreDraft() {
+        val saved = VoiceFlowPrefs.readDraft(context) ?: return
+        original = saved.original
+        cleaned = saved.cleaned
+        draftState = saved.text
+        phase = Phase.RESULT
+        status = tr("Черновик восстановлен")
+    }
 
     val recording: Boolean get() = phase == Phase.RECORDING
     val busy: Boolean get() = phase == Phase.TRANSCRIBING || phase == Phase.CLEANING
@@ -179,6 +211,7 @@ class VoiceFlowController(
         engine?.release()
         engine = null
         if (phase == Phase.RECORDING) capture.cancel()
+        showHistory = false
         phase = Phase.IDLE
         progress = 0f
         status = tr("Отменено")
@@ -195,12 +228,16 @@ class VoiceFlowController(
 
     /** Вставить то, что сейчас в поле результата (с учётом правок пользователя). */
     fun insert() {
+        // отменённый или устаревший результат не должен попасть в поле
+        if (job?.isActive == true) return
+        if (phase != Phase.RESULT) return
         val text = draft.trim()
         if (text.isEmpty()) {
             phase = Phase.IDLE
             return
         }
         insertText(text)
+        VoiceFlowPrefs.clearDraft(context)
         lastInsertedText = text
         lastInsertedLength = text.length
         if (config.keepHistory) VoiceFlowPrefs.write(context, config)
@@ -213,6 +250,40 @@ class VoiceFlowController(
         runCommand(VoiceCommands.Action.UNDO)
         lastInsertedText = ""
         lastInsertedLength = 0
+    }
+
+    fun openHistory() {
+        historyItems = VoiceFlowPrefs.history(context)
+        hasHistory = config.keepHistory && historyItems.isNotEmpty()
+        showHistory = true
+    }
+
+    fun closeHistory() {
+        showHistory = false
+    }
+
+    /** Очистить историю прямо из панели (настройка при этом остаётся включённой). */
+    fun clearHistory() {
+        VoiceFlowPrefs.clearHistory(context)
+        historyItems = emptyList()
+        hasHistory = false
+        showHistory = false
+        status = tr("История очищена")
+    }
+
+    /** Выбрать запись из истории: она попадает на экран результата, но не в поле. */
+    fun restoreFrom(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        original = clean
+        cleaned = clean
+        draft = clean
+        showOriginal = false
+        cleanupNote = null
+        error = null
+        showHistory = false
+        phase = Phase.RESULT
+        status = tr("Из истории")
     }
 
     /** Вернуть последнюю расшифровку из истории в поле результата. */
@@ -245,10 +316,12 @@ class VoiceFlowController(
         phase = Phase.IDLE
         original = ""
         cleaned = ""
-        draft = ""
+        draftState = ""
         error = null
         cleanupNote = null
         progress = 0f
+        showHistory = false
+        VoiceFlowPrefs.clearDraft(context)
     }
 
     private fun engineFor(): SpeechEngine? = when (config.engine) {

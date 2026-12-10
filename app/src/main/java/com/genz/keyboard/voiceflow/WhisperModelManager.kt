@@ -69,13 +69,18 @@ object WhisperModelManager {
         val reason: String? = null
     )
 
+    /**
+     * Сколько памяти нужно под модель: веса (размер файла) + рабочие буферы графа (~половина) +
+     * запас, чтобы система не выгрузила саму клавиатуру. Чистая функция — покрыта тестом.
+     */
+    fun requiredBytesFor(modelSizeBytes: Long): Long = modelSizeBytes + modelSizeBytes / 2 + 256L * 1024 * 1024
+
     fun memoryCheck(context: Context, model: Model): MemoryCheck {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             ?: return MemoryCheck(0, 0, enough = true)
         val info = ActivityManager.MemoryInfo()
         am.getMemoryInfo(info)
-        // веса + буферы графа + запас для самой клавиатуры
-        val required = model.sizeBytes + model.sizeBytes / 2 + 256L * 1024 * 1024
+        val required = requiredBytesFor(model.sizeBytes)
         val available = info.availMem
         val enough = available >= required && !info.lowMemory
         val reason = when {
@@ -101,6 +106,9 @@ object WhisperModelManager {
         } else null
     }
 
+    /** Поток в конец файла: BufferedOutputStream не умеет append сам. */
+    private fun File.appendStream() = java.io.BufferedOutputStream(java.io.FileOutputStream(this, true))
+
     fun dir(context: Context): File = File(context.filesDir, "whisper").apply { mkdirs() }
 
     fun file(context: Context, id: String): File = File(dir(context), byId(id).fileName)
@@ -121,14 +129,16 @@ object WhisperModelManager {
             val dir = dir(context)
             val target = File(dir, model.fileName)
             val part = File(dir, "${model.fileName}.part")
-            if (part.exists()) part.delete()
 
+            // докачка: если предыдущая попытка оборвалась, просим сервер отдать остаток
+            val already = if (part.exists()) part.length() else 0L
             val conn = (URL(model.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "GenZ-Keyboard")
                 setRequestProperty("Accept", "*/*")
+                if (already in 1 until model.sizeBytes) setRequestProperty("Range", "bytes=$already-")
             }
             try {
                 val code = conn.responseCode
@@ -138,11 +148,28 @@ object WhisperModelManager {
                         tr("Сервер моделей ответил {0}", code)
                     )
                 }
-                val total = conn.contentLengthLong
+                // 206 — сервер согласился докачивать; 200 — отдаёт файл целиком, начинаем заново
+                val resuming = code == HttpURLConnection.HTTP_PARTIAL && already > 0L
+                if (!resuming && part.exists()) part.delete()
+
                 val digest = MessageDigest.getInstance("SHA-256")
                 var written = 0L
+                if (resuming) {
+                    // хеш считается по всему файлу, поэтому сначала прогоняем уже скачанное
+                    part.inputStream().use { old ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = old.read(buffer)
+                            if (n < 0) break
+                            digest.update(buffer, 0, n)
+                        }
+                    }
+                    written = already
+                }
+                val total = model.sizeBytes
+                val append = resuming && part.exists()
                 conn.inputStream.use { input ->
-                    part.outputStream().buffered().use { out ->
+                    (if (append) part.appendStream() else part.outputStream().buffered()).use { out ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
                             if (!currentCoroutineContext().isActive) {
@@ -153,7 +180,7 @@ object WhisperModelManager {
                             out.write(buffer, 0, n)
                             digest.update(buffer, 0, n)
                             written += n
-                            if (total > 0) onProgress((written.toFloat() / total).coerceIn(0f, 1f))
+                            onProgress((written.toFloat() / total).coerceIn(0f, 1f))
                         }
                     }
                 }

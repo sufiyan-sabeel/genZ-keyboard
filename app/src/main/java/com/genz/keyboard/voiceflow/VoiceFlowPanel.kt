@@ -103,8 +103,9 @@ internal fun VoiceFlowPanel(
             )
         }
 
-        when (flow.phase) {
-            VoiceFlowController.Phase.RESULT -> ResultBody(flow, palette, font)
+        when {
+            flow.showHistory -> HistoryBody(flow, palette, font)
+            flow.phase == VoiceFlowController.Phase.RESULT -> ResultBody(flow, palette, font)
             else -> RecorderBody(flow, palette, font, levels.toList(), languageTag)
         }
     }
@@ -209,6 +210,7 @@ private fun RecorderBody(
             }
             flow.hasHistory -> {
                 PillButton(tr("Последняя расшифровка"), palette.func, palette.onFunc, font) { flow.restoreLast() }
+                PillButton(tr("История"), palette.func, palette.onFunc, font) { flow.openHistory() }
             }
         }
     }
@@ -264,6 +266,63 @@ private fun ResultBody(flow: VoiceFlowController, palette: KeyPalette, font: Fon
             SmallIconButton(Icons.Outlined.Refresh, tr("Повторить"), palette, font) { flow.retry() }
             SmallIconButton(Icons.Outlined.ContentCopy, tr("Копировать"), palette, font) { flow.copyDraft() }
             SmallIconButton(Icons.Outlined.Close, tr("Закрыть"), palette, font) { flow.reset() }
+        }
+    }
+}
+
+/** Список последних расшифровок: нажатие возвращает текст на экран результата, но не вставляет его. */
+@Composable
+private fun HistoryBody(flow: VoiceFlowController, palette: KeyPalette, font: FontFamily) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            tr("История расшифровок"),
+            color = palette.onLetter,
+            fontFamily = font,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 13.sp
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val items = flow.historyItems
+            if (items.isEmpty()) {
+                Text(
+                    tr("История пуста. Включите «Помнить последнюю расшифровку» в настройках голоса"),
+                    color = palette.muted,
+                    fontFamily = font,
+                    fontSize = 12.sp
+                )
+            } else {
+                items.forEach { item ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.func)
+                            .clickable { flow.restoreFrom(item) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            item,
+                            color = palette.onFunc,
+                            fontFamily = font,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton(tr("Закрыть"), palette.accent, palette.onAccent, font) { flow.closeHistory() }
+            if (flow.historyItems.isNotEmpty()) {
+                PillButton(tr("Очистить историю"), palette.func, palette.onFunc, font) { flow.clearHistory() }
+            }
         }
     }
 }

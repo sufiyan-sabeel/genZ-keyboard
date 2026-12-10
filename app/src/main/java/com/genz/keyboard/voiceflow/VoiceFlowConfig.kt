@@ -54,6 +54,36 @@ data class VoiceFlowConfig(
     val cloudModel: String = "whisper-1"
 )
 
+/**
+ * Формат хранения истории расшифровок: одна запись — одна строка base64.
+ * Так перевод строки внутри расшифровки не ломает файл, и разбор можно покрыть тестом
+ * без Android (java.util.Base64 доступен с API 26).
+ */
+object VoiceHistoryCodec {
+
+    const val MAX = 20
+
+    fun encode(items: List<String>): String = items
+        .filter { it.isNotBlank() }
+        .joinToString("\n") { java.util.Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8)) }
+
+    fun decode(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split('\n').mapNotNull { line ->
+            if (line.isBlank()) null else runCatching {
+                String(java.util.Base64.getDecoder().decode(line), Charsets.UTF_8)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    /** Новые записи первыми, без повторов, не больше [max]. */
+    fun add(existing: List<String>, text: String, max: Int = MAX): List<String> {
+        val clean = text.trim()
+        if (clean.isEmpty()) return existing.take(max)
+        return (listOf(clean) + existing.filter { it.isNotBlank() && it != clean }).take(max)
+    }
+}
+
 object VoiceFlowPrefs {
     private const val FILE = "genz_voiceflow"
 
@@ -95,27 +125,52 @@ object VoiceFlowPrefs {
     // --- история расшифровок (только при включённом «Помнить последнюю расшифровку») ---
 
     private const val HISTORY_KEY = "history"
-    private const val HISTORY_MAX = 20
 
     /** Последние расшифровки, новые первыми. Пусто — истории нет или она выключена. */
-    fun history(context: Context): List<String> {
-        val raw = prefs(context).getString(HISTORY_KEY, null) ?: return emptyList()
-        return runCatching {
-            val array = org.json.JSONArray(raw)
-            (0 until array.length()).mapNotNull { i ->
-                array.optString(i).takeIf { it.isNotBlank() }
-            }
-        }.getOrDefault(emptyList())
-    }
+    fun history(context: Context): List<String> =
+        VoiceHistoryCodec.decode(prefs(context).getString(HISTORY_KEY, null))
 
     fun addHistory(context: Context, text: String) {
-        val clean = text.trim()
-        if (clean.isEmpty()) return
-        val next = (listOf(clean) + history(context)).distinct().take(HISTORY_MAX)
-        prefs(context).edit().putString(HISTORY_KEY, org.json.JSONArray(next).toString()).apply()
+        val next = VoiceHistoryCodec.add(history(context), text)
+        prefs(context).edit().putString(HISTORY_KEY, VoiceHistoryCodec.encode(next)).apply()
     }
 
     fun clearHistory(context: Context) {
         prefs(context).edit().remove(HISTORY_KEY).apply()
+    }
+
+    // --- черновик экрана результата: переживает закрытие панели и перезапуск клавиатуры ---
+
+    private const val DRAFT_TEXT = "draft_text"
+    private const val DRAFT_ORIGINAL = "draft_original"
+    private const val DRAFT_CLEANED = "draft_cleaned"
+
+    data class Draft(val text: String, val original: String, val cleaned: String)
+
+    fun saveDraft(context: Context, draft: Draft) {
+        prefs(context).edit()
+            .putString(DRAFT_TEXT, draft.text)
+            .putString(DRAFT_ORIGINAL, draft.original)
+            .putString(DRAFT_CLEANED, draft.cleaned)
+            .apply()
+    }
+
+    fun readDraft(context: Context): Draft? {
+        val p = prefs(context)
+        val text = p.getString(DRAFT_TEXT, null) ?: return null
+        if (text.isBlank()) return null
+        return Draft(
+            text = text,
+            original = p.getString(DRAFT_ORIGINAL, "") ?: "",
+            cleaned = p.getString(DRAFT_CLEANED, "") ?: ""
+        )
+    }
+
+    fun clearDraft(context: Context) {
+        prefs(context).edit()
+            .remove(DRAFT_TEXT)
+            .remove(DRAFT_ORIGINAL)
+            .remove(DRAFT_CLEANED)
+            .apply()
     }
 }

@@ -150,7 +150,8 @@ android {
                 }
             }
             ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+                // при сборке одного ABI фильтры задаёт splits: AGP не принимает оба списка сразу
+                if (abiSplit == null) abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
             }
         }
     }

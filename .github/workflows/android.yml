@@ -112,17 +112,68 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Build arm64-only debug APK (для проверки на телефоне)
+      # Три сборки подряд: каждая перезаписывает app/build/outputs/apk/standard/debug,
+      # поэтому результат копируется сразу после своей сборки.
+      - name: Build arm64-v8a APK
         run: |
           ./gradlew assembleStandardDebug -PabiSplit=arm64-v8a --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
-          ls -lh app/build/outputs/apk/standard/debug/
+          mkdir -p ci-beta
+          cp app/build/outputs/apk/standard/debug/*arm64-v8a*.apk \
+             ci-beta/GenZ-Keyboard-v1.1.0-beta-arm64-v8a.apk
+
+      - name: Build armeabi-v7a APK
+        run: |
+          ./gradlew assembleStandardDebug -PabiSplit=armeabi-v7a --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          cp app/build/outputs/apk/standard/debug/*armeabi-v7a*.apk \
+             ci-beta/GenZ-Keyboard-v1.1.0-beta-armeabi-v7a.apk
+
+      - name: Build universal APK
+        run: |
+          ./gradlew assembleStandardDebug --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk \
+             ci-beta/GenZ-Keyboard-v1.1.0-beta-universal.apk
+
+      - name: Check the three beta APKs before they are published
+        run: |
+          set -e
+          cd ci-beta
+          for f in *.apk; do
+            size=$(stat -c%s "$f")
+            echo "$f: $size bytes"
+            if [ "$size" -lt 10000000 ]; then echo "::error::$f looks empty"; exit 1; fi
+          done
+          echo "--- arm64 ---"
+          unzip -l GenZ-Keyboard-v1.1.0-beta-arm64-v8a.apk | grep '\.so$' || true
+          echo "--- armeabi-v7a ---"
+          unzip -l GenZ-Keyboard-v1.1.0-beta-armeabi-v7a.apk | grep '\.so$' || true
+          echo "--- universal ---"
+          unzip -l GenZ-Keyboard-v1.1.0-beta-universal.apk | grep '\.so$' || true
+          # каждая сборка должна нести ровно свой ABI (universal — все четыре)
+          A=$(unzip -l GenZ-Keyboard-v1.1.0-beta-arm64-v8a.apk | grep -c 'lib/arm64-v8a/.*\.so$')
+          V=$(unzip -l GenZ-Keyboard-v1.1.0-beta-armeabi-v7a.apk | grep -c 'lib/armeabi-v7a/.*\.so$')
+          U=$(unzip -l GenZ-Keyboard-v1.1.0-beta-universal.apk | grep -c 'lib/.*\.so$')
+          echo "arm64 libs=$A v7a libs=$V universal libs=$U"
+          [ "$A" -ge 3 ] && [ "$V" -ge 3 ] && [ "$U" -ge 12 ] || { echo "::error::wrong ABI layout"; exit 1; }
+          sha256sum *.apk | tee SHA256SUMS.txt
+
+      - name: Upload beta APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: genz-keyboard-beta-apks
+          path: |
+            ci-beta/*.apk
+            ci-beta/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload arm64 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: genz-keyboard-arm64-apk
-          path: app/build/outputs/apk/standard/debug/*arm64-v8a*.apk
+          path: ci-beta/GenZ-Keyboard-v1.1.0-beta-arm64-v8a.apk
           if-no-files-found: error
           retention-days: 30
 

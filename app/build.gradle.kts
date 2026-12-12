@@ -210,6 +210,9 @@ dependencies {
     // JavaScript для модов (плагинов со скриптами): чистая Java, работает в режиме интерпретатора
     implementation("org.mozilla:rhino:1.7.15")
 
+    // распаковка моделей sherpa-onnx (.tar.bz2): в Android нет bzip2, библиотека чисто на Java
+    implementation("org.apache.commons:commons-compress:1.27.1")
+
     // ставит baseline-профили Compose при установке: быстрее первый показ клавиатуры и прокрутка
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 

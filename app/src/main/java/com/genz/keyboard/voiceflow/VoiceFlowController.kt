@@ -85,6 +85,9 @@ class VoiceFlowController(
     var cleanupNote by mutableStateOf<String?>(null)
         private set
 
+    /** Почему «Авто» не смог выбрать движок — показывается в панели. */
+    private var autoReason: String? = null
+
     /** Сколько символов вставила последняя диктовка — для «Отменить». */
     var lastInsertedLength by mutableIntStateOf(0)
         private set
@@ -151,8 +154,10 @@ class VoiceFlowController(
         }
         hasHistory = config.keepHistory && VoiceFlowPrefs.history(context).isNotEmpty()
         engineLabel = when (config.engine) {
+            VoiceEngineKind.AUTO -> tr("Авто · {0}", autoLabel())
             VoiceEngineKind.SYSTEM -> tr("Системное распознавание")
-            VoiceEngineKind.LOCAL -> tr("На телефоне · {0}", WhisperModelManager.byId(config.modelId).title)
+            VoiceEngineKind.LOCAL -> tr("whisper.cpp · {0}", WhisperModelManager.byId(config.modelId).title)
+            VoiceEngineKind.SHERPA -> tr("sherpa-onnx · {0}", SherpaModelManager.byId(config.sherpaModelId).title)
             VoiceEngineKind.CLOUD -> tr("Облако · {0}", cloudName())
         }
         status = blockedReason() ?: idleStatus()
@@ -168,10 +173,19 @@ class VoiceFlowController(
 
     private fun idleStatus(): String =
         when (config.engine) {
+            VoiceEngineKind.AUTO -> autoReason ?: tr("Нажмите на микрофон: движок выберется сам")
             VoiceEngineKind.SYSTEM -> tr("Нажмите на микрофон и говорите")
             VoiceEngineKind.LOCAL -> tr("Нажмите на микрофон: запись не покидает телефон")
+            VoiceEngineKind.SHERPA -> tr("Нажмите на микрофон: запись не покидает телефон")
             VoiceEngineKind.CLOUD -> tr("Нажмите на микрофон: звук уйдёт в {0}", cloudName())
         }
+
+    private fun autoLabel(): String = when {
+        SherpaModelManager.installed(context, SherpaModelManager.byId(config.sherpaModelId)) ->
+            SherpaModelManager.byId(config.sherpaModelId).title
+        WhisperModelManager.installed(context, config.modelId) -> WhisperModelManager.byId(config.modelId).title
+        else -> tr("нет модели")
+    }
 
     private fun cloudName(): String {
         val keys = AiKeys.of(settingsProvider())
@@ -351,7 +365,39 @@ class VoiceFlowController(
     private fun engineFor(): SpeechEngine? = when (config.engine) {
         VoiceEngineKind.SYSTEM -> null
         VoiceEngineKind.LOCAL -> WhisperEngine(context, config.modelId)
+        VoiceEngineKind.SHERPA -> SherpaSpeechEngine(context, config.sherpaModelId)
         VoiceEngineKind.CLOUD -> CloudSpeechEngine(AiKeys.of(settingsProvider()), config.cloudBaseUrl, config.cloudModel)
+        VoiceEngineKind.AUTO -> autoEngine()
+    }
+
+    /** «Авто»: первый движок с установленной моделью и достаточной памятью. Ничего не скачивает. */
+    private fun autoEngine(): SpeechEngine? {
+        val candidates = buildList {
+            SherpaModelManager.CATALOG.forEach { m ->
+                add(EngineAutoSelect.Candidate(
+                    VoiceEngineKind.SHERPA, m.id,
+                    SherpaModelManager.installed(context, m),
+                    SherpaMemory.check(context, m).enough
+                ))
+            }
+            WhisperModelManager.CATALOG.forEach { m ->
+                add(EngineAutoSelect.Candidate(
+                    VoiceEngineKind.LOCAL, m.id,
+                    WhisperModelManager.installed(context, m),
+                    WhisperModelManager.memoryCheck(context, m).enough
+                ))
+            }
+        }
+        val chosen = EngineAutoSelect.choose(candidates) ?: run {
+            autoReason = EngineAutoSelect.explain(candidates)
+            return null
+        }
+        autoReason = null
+        return when (chosen.engine) {
+            VoiceEngineKind.SHERPA -> SherpaSpeechEngine(context, chosen.modelId)
+            VoiceEngineKind.LOCAL -> WhisperEngine(context, chosen.modelId)
+            else -> null
+        }
     }
 
     private fun transcribe(audio: SpeechAudio) {

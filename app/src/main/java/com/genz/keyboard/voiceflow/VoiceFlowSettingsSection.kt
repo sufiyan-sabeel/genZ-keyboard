@@ -84,10 +84,12 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
         ChoiceItem(
             Icons.Rounded.Mic,
             "Чем распознавать речь",
-            "Системное — служба телефона. На телефоне — whisper.cpp без интернета. Облако — по ключу ИИ",
+            "Авто — первый движок с готовой моделью. sherpa-onnx и whisper.cpp работают без интернета. Облако — по ключу ИИ",
             listOf(
+                VoiceEngineKind.AUTO.id to tr("Авто"),
+                VoiceEngineKind.SHERPA.id to tr("sherpa-onnx"),
+                VoiceEngineKind.LOCAL.id to tr("whisper.cpp"),
                 VoiceEngineKind.SYSTEM.id to tr("Системное"),
-                VoiceEngineKind.LOCAL.id to tr("На телефоне"),
                 VoiceEngineKind.CLOUD.id to tr("Облако")
             ),
             cfg.engine.id
@@ -102,7 +104,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
         ) { id -> save(cfg.copy(languageTag = if (id == "auto") "" else id)) }
     }
 
-    if (cfg.engine == VoiceEngineKind.LOCAL) {
+    if (cfg.engine == VoiceEngineKind.LOCAL || cfg.engine == VoiceEngineKind.AUTO) {
         SettingsSection(tr("Модель на телефоне")) {
             val model = WhisperModelManager.byId(cfg.modelId)
             val installed = WhisperModelManager.installed(context, cfg.modelId)
@@ -160,6 +162,70 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     tr("Занято {0} МБ · SHA-256 совпал с ожидаемым. Нажмите, чтобы удалить", model.sizeMb),
                     onClick = {
                         WhisperModelManager.delete(context, cfg.modelId)
+                        Toast.makeText(context, tr("Модель удалена"), Toast.LENGTH_SHORT).show()
+                        cfg = VoiceFlowPrefs.read(context)
+                    }
+                )
+            }
+        }
+    }
+
+    if (cfg.engine == VoiceEngineKind.SHERPA || cfg.engine == VoiceEngineKind.AUTO) {
+        SettingsSection(tr("Модели sherpa-onnx")) {
+            val model = SherpaModelManager.byId(cfg.sherpaModelId)
+            val installed = SherpaModelManager.installed(context, model)
+            val memory = SherpaMemory.check(context, model)
+
+            ChoiceItem(
+                Icons.Rounded.CloudDownload,
+                "Модель sherpa-onnx",
+                "Движок Phone Whisper. Только проверенные модели: их формат подтверждён",
+                SherpaModelManager.CATALOG.map { it.id to "${it.title} · ${it.downloadMb} МБ · ${it.languages}" },
+                cfg.sherpaModelId
+            ) { id -> save(cfg.copy(sherpaModelId = id)) }
+
+            if (!memory.enough) {
+                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {})
+            }
+
+            when {
+                downloading == model.id -> ActionItem(
+                    Icons.Rounded.CloudDownload,
+                    tr("Скачиваю… {0}%", (downloadProgress * 100).toInt()),
+                    tr("После загрузки архив распаковывается в память приложения"),
+                    onClick = {}
+                )
+                !installed -> ActionItem(
+                    Icons.Rounded.CloudDownload,
+                    tr("Скачать модель «{0}»", model.title),
+                    "${model.hint} · ${model.downloadMb} МБ",
+                    onClick = {
+                        val storage = SherpaModelManager.storageCheck(context, model)
+                        if (storage != null) {
+                            Toast.makeText(context, storage, Toast.LENGTH_LONG).show()
+                            return@ActionItem
+                        }
+                        downloading = model.id
+                        downloadProgress = 0f
+                        scope.launch {
+                            val result = runCatching {
+                                SherpaModelManager.download(context, model) { p -> downloadProgress = p }
+                            }
+                            downloading = null
+                            downloadProgress = 0f
+                            result.exceptionOrNull()?.let { e ->
+                                Toast.makeText(context, e.message ?: tr("Не удалось скачать модель"), Toast.LENGTH_LONG).show()
+                            }
+                            cfg = VoiceFlowPrefs.read(context)
+                        }
+                    }
+                )
+                else -> ActionItem(
+                    Icons.Rounded.Delete,
+                    tr("Модель «{0}» скачана", model.title),
+                    tr("Занято {0} МБ. Нажмите, чтобы удалить", model.diskMb),
+                    onClick = {
+                        SherpaModelManager.delete(context, model)
                         Toast.makeText(context, tr("Модель удалена"), Toast.LENGTH_SHORT).show()
                         cfg = VoiceFlowPrefs.read(context)
                     }

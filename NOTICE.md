@@ -55,3 +55,20 @@ Speech models are **not** bundled: the user downloads them from `huggingface.co/
 and the app verifies size and SHA-256 before use.
 
 A per-component table is in `docs/OPEN-SOURCE.md`.
+
+
+## sherpa-onnx and ONNX Runtime (VoiceFlow, sherpa engine)
+
+The optional on-device engine uses **sherpa-onnx** (Apache License 2.0,
+https://github.com/k2-fsa/sherpa-onnx) — the same engine the Phone Whisper project uses. Its Android
+binaries are redistributed unmodified from the official release
+`sherpa-onnx-v2.0.4-android.tar.bz2` under `app/src/main/jniLibs/{arm64-v8a, armeabi-v7a}/`:
+
+- `libsherpa-onnx-jni.so` — Apache-2.0
+- `libonnxruntime.so` — ONNX Runtime, MIT License
+
+The Kotlin bindings under `app/src/main/java/com/k2fsa/sherpa/onnx/` are the official v2.0.4
+`sherpa-onnx/kotlin-api` files, Apache-2.0, kept as published.
+
+Model archives are **not** bundled: the user downloads them from the sherpa-onnx release page, and
+each model keeps its own licence inside its directory (`LICENSE` is extracted next to the weights).

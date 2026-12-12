@@ -4,11 +4,17 @@ import android.content.Context
 
 /** Чем распознавать речь. */
 enum class VoiceEngineKind(val id: String) {
+    /** Авто: первый готовый локальный движок с установленной моделью и достаточной памятью. */
+    AUTO("auto"),
+
     /** Системная служба распознавания (SpeechRecognizer): локально или в облаке — решает телефон. */
     SYSTEM("system"),
 
     /** whisper.cpp на телефоне: работает без интернета, нужна скачанная модель. */
     LOCAL("local"),
+
+    /** sherpa-onnx на телефоне (движок из Phone Whisper): тоже без интернета. */
+    SHERPA("sherpa"),
 
     /** Любой сервис с API как у OpenAI (`/audio/transcriptions`), ключ пользователя. */
     CLOUD("cloud");
@@ -45,6 +51,8 @@ data class VoiceFlowConfig(
     val languageTag: String = "",
     /** id модели из [WhisperModelManager.CATALOG]. */
     val modelId: String = "tiny",
+    /** id модели из [SherpaModelManager.CATALOG]. */
+    val sherpaModelId: String = "moonshine-tiny",
     val cleanup: CleanupMode = CleanupMode.LOCAL,
     /** Голосовые команды («новая строка», «точка») — по умолчанию включены. */
     val commands: Boolean = true,
@@ -98,6 +106,7 @@ object VoiceFlowPrefs {
             engine = VoiceEngineKind.from(p.getString("engine", null)),
             languageTag = p.getString("language", "") ?: "",
             modelId = p.getString("model", "tiny") ?: "tiny",
+            sherpaModelId = p.getString("sherpa_model", "moonshine-tiny") ?: "moonshine-tiny",
             cleanup = CleanupMode.from(p.getString("cleanup", null)),
             commands = p.getBoolean("commands", true),
             keepHistory = p.getBoolean("history", false),
@@ -112,6 +121,7 @@ object VoiceFlowPrefs {
             .putString("engine", cfg.engine.id)
             .putString("language", cfg.languageTag)
             .putString("model", cfg.modelId)
+            .putString("sherpa_model", cfg.sherpaModelId)
             .putString("cleanup", cfg.cleanup.id)
             .putBoolean("commands", cfg.commands)
             .putBoolean("history", cfg.keepHistory)

@@ -36,6 +36,12 @@ class VoiceFlowController(
     var config by mutableStateOf(VoiceFlowPrefs.read(context))
         private set
 
+    /**
+     * Privacy of the field being typed into. The keyboard service sets it before [arm] and [start];
+     * see [VoiceFlowPrivacy] for what each mode allows.
+     */
+    var privacy: VoiceFlowPrivacy.Mode = VoiceFlowPrivacy.Mode.OPEN
+
     var phase by mutableStateOf(Phase.IDLE)
         private set
 
@@ -57,8 +63,10 @@ class VoiceFlowController(
         get() = draftState
         set(value) {
             draftState = value
-            // черновик переживает и закрытие панели, и перезапуск клавиатуры
-            VoiceFlowPrefs.saveDraft(context, VoiceFlowPrefs.Draft(value, original, cleaned))
+            // черновик переживает и закрытие панели, и перезапуск клавиатуры — но не в инкогнито
+            if (VoiceFlowPrivacy.allowsPersistence(privacy)) {
+                VoiceFlowPrefs.saveDraft(context, VoiceFlowPrefs.Draft(value, original, cleaned))
+            }
         }
 
     /** Показать исходную расшифровку вместо чистой. */
@@ -147,12 +155,23 @@ class VoiceFlowController(
             VoiceEngineKind.LOCAL -> tr("На телефоне · {0}", WhisperModelManager.byId(config.modelId).title)
             VoiceEngineKind.CLOUD -> tr("Облако · {0}", cloudName())
         }
-        status = when (config.engine) {
+        status = blockedReason() ?: idleStatus()
+    }
+
+    /** Why this field does not allow dictation with the chosen engine, or null when it does. */
+    private fun blockedReason(): String? = when {
+        !VoiceFlowPrivacy.allowsRecording(privacy) -> tr("В поле пароля диктовка выключена")
+        config.engine == VoiceEngineKind.CLOUD && !VoiceFlowPrivacy.allowsNetwork(privacy) ->
+            tr("В режиме инкогнито облако выключено — выберите распознавание на телефоне")
+        else -> null
+    }
+
+    private fun idleStatus(): String =
+        when (config.engine) {
             VoiceEngineKind.SYSTEM -> tr("Нажмите на микрофон и говорите")
             VoiceEngineKind.LOCAL -> tr("Нажмите на микрофон: запись не покидает телефон")
             VoiceEngineKind.CLOUD -> tr("Нажмите на микрофон: звук уйдёт в {0}", cloudName())
         }
-    }
 
     private fun cloudName(): String {
         val keys = AiKeys.of(settingsProvider())
@@ -171,6 +190,11 @@ class VoiceFlowController(
         error = null
         cleanupNote = null
         progress = 0f
+        blockedReason()?.let {
+            phase = Phase.ERROR
+            error = it
+            return
+        }
         if (!capture.hasPermission()) {
             phase = Phase.ERROR
             error = tr("Нужен доступ к микрофону")
@@ -331,6 +355,12 @@ class VoiceFlowController(
     }
 
     private fun transcribe(audio: SpeechAudio) {
+        // повтор (retry) может прийти уже в другом поле: проверяем заново
+        blockedReason()?.let {
+            phase = Phase.ERROR
+            error = it
+            return
+        }
         val e = engineFor() ?: run {
             phase = Phase.ERROR
             error = tr("Выбранный движок не умеет работать с записью")
@@ -349,7 +379,9 @@ class VoiceFlowController(
                 phase = Phase.CLEANING
                 status = tr("Привожу текст в порядок…")
                 val res = VoiceFlowCleanup.clean(
-                    context, raw, languageTag, config.cleanup, AiKeys.of(settingsProvider())
+                    context, raw, languageTag,
+                    VoiceFlowPrivacy.effectiveCleanup(privacy, config.cleanup),
+                    AiKeys.of(settingsProvider())
                 )
                 cleaned = res.cleaned
                 cleanupNote = res.note
@@ -369,7 +401,7 @@ class VoiceFlowController(
                 }
                 draft = cleaned
                 showOriginal = false
-                if (config.keepHistory) {
+                if (config.keepHistory && VoiceFlowPrivacy.allowsPersistence(privacy)) {
                     VoiceFlowPrefs.addHistory(context, cleaned)
                     hasHistory = true
                 }

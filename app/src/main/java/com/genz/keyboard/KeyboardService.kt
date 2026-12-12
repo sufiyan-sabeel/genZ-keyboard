@@ -2563,6 +2563,7 @@ class ComposeKeyboardService : InputMethodService(),
             kb.rambler = false
             val flow = flowOrNull()
             if (flow != null && flow.config.engine != com.genz.keyboard.voiceflow.VoiceEngineKind.SYSTEM) {
+                flow.privacy = voiceFlowPrivacy()
                 flow.arm(kb.language.locale)
             } else voice.start(kb.language)
         }
@@ -2574,6 +2575,7 @@ class ComposeKeyboardService : InputMethodService(),
         val flow = flowOrNull()
         if (flow != null && flow.config.engine != com.genz.keyboard.voiceflow.VoiceEngineKind.SYSTEM) {
             HapticsEngine.keyPress(this, inputView, settings, true)
+            flow.privacy = voiceFlowPrivacy()
             if (flow.recording) flow.stopAndTranscribe() else flow.start(kb.language.locale)
             return
         }
@@ -2674,6 +2676,15 @@ class ComposeKeyboardService : InputMethodService(),
     }
 
     /** Контроллер VoiceFlow создаётся при первом обращении — на старте клавиатура за него не платит. */
+    /** Password field: no dictation. Incognito (switch or field flag): on-device only, nothing saved. */
+    private fun voiceFlowPrivacy(): com.genz.keyboard.voiceflow.VoiceFlowPrivacy.Mode {
+        val spec = fieldSpecOf(currentInputEditorInfo) ?: fieldSpec
+        return com.genz.keyboard.voiceflow.VoiceFlowPrivacy.mode(
+            isPasswordField = spec?.isPassword == true,
+            isIncognito = PrivacyState.derive(settings.incognito, spec).isIncognito
+        )
+    }
+
     private fun flowOrNull(): com.genz.keyboard.voiceflow.VoiceFlowController? {
         voiceFlow?.let { return it }
         runCatching { com.genz.keyboard.voiceflow.VoiceFlowHost.controller }.getOrNull()?.let {

@@ -55,8 +55,11 @@ class CloudSpeechEngine(
 
     private fun endpoint(): Endpoint? {
         if (baseUrlOverride.isNotBlank()) {
-            val key = keys.openai.ifBlank { keys.groq.ifBlank { keys.openrouter.ifBlank { keys.custom.firstOrNull()?.key ?: "" } } }
-            return Endpoint(baseUrlOverride.trimEnd('/'), key, model, tr("Свой сервер"))
+            // свой сервер: только https и только ключ, сохранённый для этого же адреса
+            if (!CloudEndpointRules.isSecureBaseUrl(baseUrlOverride)) return null
+            val base = baseUrlOverride.trim().trimEnd('/')
+            val key = CloudEndpointRules.keyForOverride(base, keys.custom.map { it.base() to it.key })
+            return Endpoint(base, key, model, tr("Свой сервер"))
         }
         if (keys.openai.isNotBlank()) {
             return Endpoint("https://api.openai.com/v1", keys.openai, model.ifBlank { "whisper-1" }, "OpenAI")
@@ -64,7 +67,7 @@ class CloudSpeechEngine(
         if (keys.groq.isNotBlank()) {
             return Endpoint("https://api.groq.com/openai/v1", keys.groq, model.ifBlank { "whisper-large-v3" }, "Groq")
         }
-        keys.custom.firstOrNull { it.format == "openai" && it.url.isNotBlank() }?.let { c ->
+        keys.custom.firstOrNull { it.format == "openai" && it.url.isNotBlank() && CloudEndpointRules.isSecureBaseUrl(it.base()) }?.let { c ->
             return Endpoint(c.base(), c.key, model.ifBlank { "whisper-1" }, c.title)
         }
         return null
@@ -72,8 +75,12 @@ class CloudSpeechEngine(
 
     override fun ready(): Boolean = endpoint() != null
 
-    override fun notReadyReason(): String? =
-        if (endpoint() == null) tr("Нужен ключ OpenAI или Groq (или свой сервис с API как у OpenAI)") else null
+    override fun notReadyReason(): String? = when {
+        baseUrlOverride.isNotBlank() && !CloudEndpointRules.isSecureBaseUrl(baseUrlOverride) ->
+            tr("Адрес своего сервера должен начинаться с https://")
+        endpoint() == null -> tr("Нужен ключ OpenAI или Groq (или свой сервис с API как у OpenAI)")
+        else -> null
+    }
 
     override suspend fun transcribe(audio: SpeechAudio, languageTag: String, onProgress: (Float) -> Unit): String =
         withContext(Dispatchers.IO) {

@@ -133,6 +133,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.genz.keyboard.voiceflow.VoiceSettingsPage
 
 // ============================================================================
 // 11. ЭКРАН НАСТРОЕК В СТИЛЕ MATERIAL 3 EXPRESSIVE (ANDROID 16)
@@ -186,6 +187,7 @@ enum class SettingsPage(val title: String, val subtitle: String, val icon: Image
     ANIMATIONS("Анимации", "Нажатие клавиш, свои анимации, скорость, подсказки и панели", Icons.Rounded.Animation, ExpressiveShapePreset.CLOVER_4),
     TOOLBAR("Панель, эмодзи и иконки", "Кнопки панели инструментов, стиль эмодзи, свои иконки", Icons.Rounded.DragIndicator, ExpressiveShapePreset.FLOWER_6),
     LANGUAGES("Языки", "Раскладки, китайский и японский ввод, словари подсказок", Icons.Rounded.Language, ExpressiveShapePreset.COOKIE_12),
+    VOICE("Голос (VoiceFlow)", "Диктовка на телефоне, модели whisper, команды, история", Icons.Rounded.Mic, ExpressiveShapePreset.SUNNY_8),
     COMMUNITY("Community", "Browse, publish and rate keyboard themes", Icons.Rounded.Language, ExpressiveShapePreset.FLOWER_6),
     MY_WORDS("Мой словарь", "Добавьте свои слова: с диакритикой, имена, термины", Icons.Rounded.MenuBook, ExpressiveShapePreset.SUNNY_8),
     TYPING("Подсказки и исправления", "Автоисправление, тире, заглавные буквы, ИИ-исправление, инкогнито", Icons.Rounded.Spellcheck, ExpressiveShapePreset.SUNNY_8),
@@ -376,6 +378,7 @@ internal fun SettingsPageScaffold(
                     }
                     SettingsPage.LANGUAGES -> LanguagesPage(settings)
                     SettingsPage.MY_WORDS -> MyWordsPage(settings)
+                    SettingsPage.VOICE -> VoiceSettingsPage(settings)
                     SettingsPage.TYPING -> TypingPage(settings, SettingsPage.TYPING)
                     SettingsPage.GESTURES -> TypingPage(settings, SettingsPage.GESTURES)
                     SettingsPage.CLIPBOARD -> TypingPage(settings, SettingsPage.CLIPBOARD)
@@ -473,6 +476,7 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
     val groups = listOf(
         "Обновление" to listOf(SettingsPage.WHATS_NEW),
         "Внешний вид" to listOf(SettingsPage.THEMES, SettingsPage.COLORS, SettingsPage.KEYS, SettingsPage.LAYOUT, SettingsPage.ANIMATIONS, SettingsPage.TOOLBAR),
+        "Голос" to listOf(SettingsPage.VOICE),
         "Набор текста" to listOf(SettingsPage.LANGUAGES, SettingsPage.MY_WORDS, SettingsPage.TYPING, SettingsPage.GESTURES, SettingsPage.CLIPBOARD),
         "Отклик и расширения" to listOf(SettingsPage.FEEDBACK, SettingsPage.POWER, SettingsPage.PLUGINS),
         "Прочее" to listOf(SettingsPage.BACKUP, SettingsPage.ABOUT)

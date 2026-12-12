@@ -383,7 +383,7 @@ class VoiceFlowController(
             WhisperModelManager.CATALOG.forEach { m ->
                 add(EngineAutoSelect.Candidate(
                     VoiceEngineKind.LOCAL, m.id,
-                    WhisperModelManager.installed(context, m),
+                    WhisperModelManager.installed(context, m.id),
                     WhisperModelManager.memoryCheck(context, m).enough
                 ))
             }

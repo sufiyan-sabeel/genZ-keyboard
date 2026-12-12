@@ -135,7 +135,7 @@ object SherpaNative {
 /** Проверка памяти под модель sherpa: веса плюс буферы onnxruntime плюс запас. */
 object SherpaMemory {
 
-    data class Check(val availableBytes: Long, val requiredBytes: Long, val enough: Boolean, val reason: String?)
+    data class Check(val availableBytes: Long, val requiredBytes: Long, val enough: Boolean, val reason: String? = null)
 
     fun check(context: Context, model: SherpaModel): Check {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager

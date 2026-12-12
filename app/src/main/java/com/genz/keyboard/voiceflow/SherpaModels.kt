@@ -180,7 +180,6 @@ object SherpaModelManager {
                         count++
                         if (count % 4 == 0) onProgress(0.8f + (count % 20) / 100f)
                     }
-                    tar.closeEntry()
                 }
             }
         }

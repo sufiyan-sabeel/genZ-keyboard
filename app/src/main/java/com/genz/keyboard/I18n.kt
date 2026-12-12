@@ -1470,4 +1470,8 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Загруженные шрифты — скачайте снова при необходимости" to "Downloaded fonts - download them again if needed",
     "Входит в копию: {0}" to "Included in the backup: {0}",
     "Не входит в копию: {0}" to "Not included in the backup: {0}",
+    // VoiceFlow: приватность и свой сервер
+    "В поле пароля диктовка выключена" to "Dictation is off in password fields",
+    "В режиме инкогнито облако выключено — выберите распознавание на телефоне" to "Cloud is off in incognito - switch to on-device recognition",
+    "Адрес своего сервера должен начинаться с https://" to "Your server address must start with https://",
 )

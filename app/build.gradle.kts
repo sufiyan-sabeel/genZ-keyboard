@@ -1,5 +1,10 @@
 import java.util.Properties
 
+// GenZ VoiceFlow: whisper.cpp собирается NDK (-PnoWhisperNative отключает нативную часть).
+val withWhisperNative = (project.findProperty("noWhisperNative") as String?)?.toBoolean() != true
+// -PabiSplit=arm64-v8a — отдельный APK под один ABI для проверки на телефоне.
+val abiSplit = (project.findProperty("abiSplit") as String?)?.takeIf { it.isNotBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,8 +19,8 @@ android {
         applicationId = "com.genz.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.7"
+        versionCode = 13
+        versionName = "1.1.0-beta.1"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -118,6 +123,35 @@ android {
     lint {
         // lint-проверки из material3 1.5 (Expressive) собраны под более новый AGP и роняют lintVital — сборку не прерываем
         checkReleaseBuilds = false
+    }
+
+    if (withWhisperNative) {
+        ndkVersion = "27.0.12077973"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        defaultConfig {
+            externalNativeBuild {
+                cmake { arguments += listOf("-DANDROID_STL=c++_shared") }
+            }
+            ndk {
+                if (abiSplit == null) abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            }
+        }
+    }
+
+    if (abiSplit != null) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include(abiSplit)
+                isUniversalApk = false
+            }
+        }
     }
 
     dependenciesInfo {

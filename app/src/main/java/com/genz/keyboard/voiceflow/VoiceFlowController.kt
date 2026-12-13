@@ -373,18 +373,24 @@ class VoiceFlowController(
     /** «Авто»: первый движок с установленной моделью и достаточной памятью. Ничего не скачивает. */
     private fun autoEngine(): SpeechEngine? {
         val candidates = buildList {
+            val lang = languageTag.substringBefore('-').lowercase()
             SherpaModelManager.CATALOG.forEach { m ->
                 add(EngineAutoSelect.Candidate(
                     VoiceEngineKind.SHERPA, m.id,
                     SherpaModelManager.installed(context, m),
-                    SherpaMemory.check(context, m).enough
+                    SherpaMemory.check(context, m).enough,
+                    supportsLanguage = lang.isBlank() || lang in m.languageCodes,
+                    supportedAbi = SherpaNative.supportedAbi
                 ))
             }
             WhisperModelManager.CATALOG.forEach { m ->
                 add(EngineAutoSelect.Candidate(
                     VoiceEngineKind.LOCAL, m.id,
                     WhisperModelManager.installed(context, m.id),
-                    WhisperModelManager.memoryCheck(context, m).enough
+                    WhisperModelManager.memoryCheck(context, m).enough,
+                    // whisper.cpp многоязычный во всех размерах
+                    supportsLanguage = true,
+                    supportedAbi = true
                 ))
             }
         }

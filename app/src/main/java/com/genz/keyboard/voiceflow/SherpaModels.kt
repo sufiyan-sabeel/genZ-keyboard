@@ -28,8 +28,15 @@ data class SherpaModel(
     val id: String,
     val title: String,
     val archive: String,
-    /** Размер архива для скачивания, байт (измерен по HTTP HEAD). */
+    /** Размер архива для скачивания, байт — из метаданных ассета GitHub. */
     val downloadBytes: Long,
+    /**
+     * SHA-256 архива из поля `digest` ассета GitHub Releases (не вычислен из скачанного файла).
+     * Архив проверяется до распаковки: подменённый или битый не распакуется вовсе.
+     */
+    val sha256: String,
+    /** Языки, которые модель реально знает (коды ISO 639-1). */
+    val languageCodes: Set<String>,
     /** Сколько займёт распакованная модель, байт (измерено по содержимому архива). */
     val diskBytes: Long,
     val languages: String,
@@ -50,7 +57,9 @@ object SherpaModelManager {
             id = "moonshine-tiny",
             title = "Moonshine Tiny",
             archive = "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27",
-            downloadBytes = 30_412_256L,
+            downloadBytes = 29_858_559L,
+            sha256 = "9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d",
+            languageCodes = setOf("en"),
             diskBytes = 44_676_202L,
             languages = "English",
             family = SherpaFamily.MOONSHINE,
@@ -61,7 +70,9 @@ object SherpaModelManager {
             id = "parakeet-110m",
             title = "Parakeet 110M",
             archive = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8",
-            downloadBytes = 99_000_000L,
+            downloadBytes = 104_337_827L,
+            sha256 = "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
+            languageCodes = setOf("en"),
             diskBytes = 131_684_000L,
             languages = "English",
             family = SherpaFamily.NEMO_CTC,
@@ -131,6 +142,7 @@ object SherpaModelManager {
                 }
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: model.downloadBytes
                 var written = 0L
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
                 conn.inputStream.use { input ->
                     archive.outputStream().buffered().use { out ->
                         val buf = ByteArray(64 * 1024)
@@ -139,17 +151,38 @@ object SherpaModelManager {
                             val n = input.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
+                            digest.update(buf, 0, n)
                             written += n
                             onProgress((written.toFloat() / total).coerceIn(0f, 1f) * 0.8f)
                         }
                     }
                 }
+                val sha = digest.digest().joinToString("") { b -> "%02x".format(b) }
+                if (!sha.equals(model.sha256, ignoreCase = true)) {
+                    archive.delete()
+                    throw VoiceFlowException(
+                        VoiceFlowException.Kind.MODEL_MISSING,
+                        tr("Архив модели не совпал по SHA-256 — скачивание отклонено")
+                    )
+                }
+            } catch (t: Throwable) {
+                archive.delete()
+                throw t
             } finally {
                 runCatching { conn.disconnect() }
             }
 
             part.mkdirs()
-            extract(archive, part, onProgress)
+            try {
+                extract(archive, part, onProgress)
+            } catch (t: Throwable) {
+                archive.delete()
+                part.deleteRecursively()
+                throw VoiceFlowException(
+                    VoiceFlowException.Kind.MODEL_MISSING,
+                    tr("Не удалось распаковать архив модели")
+                )
+            }
             archive.delete()
             if (target.exists()) target.deleteRecursively()
             if (!part.renameTo(target)) {

@@ -33,9 +33,12 @@ class SherpaSpeechEngine(
 
     private val model: SherpaModel get() = SherpaModelManager.byId(modelId)
 
-    override fun ready(): Boolean = SherpaNative.loaded && SherpaModelManager.installed(context, model)
+    override fun ready(): Boolean = SherpaNative.supportedAbi && SherpaNative.loaded && SherpaModelManager.installed(context, model)
 
     override fun notReadyReason(): String? {
+        if (!SherpaNative.supportedAbi) {
+            return tr("sherpa-onnx собран только для arm64 и armv7 — на этом устройстве он недоступен")
+        }
         if (!SherpaNative.loaded) {
             return tr("В этой сборке нет библиотеки sherpa-onnx — локальное распознавание недоступно")
         }
@@ -127,8 +130,14 @@ class SherpaSpeechEngine(
 
 /** Загрузка нативной библиотеки проверяется один раз за процесс. */
 object SherpaNative {
+
+    /** Библиотеки sherpa лежат только в arm64-v8a и armeabi-v7a: на x86 их нет. */
+    val supportedAbi: Boolean by lazy {
+        android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" }
+    }
+
     val loaded: Boolean by lazy {
-        runCatching { System.loadLibrary("sherpa-onnx-jni") }.isSuccess
+        if (!supportedAbi) false else runCatching { System.loadLibrary("sherpa-onnx-jni") }.isSuccess
     }
 }
 

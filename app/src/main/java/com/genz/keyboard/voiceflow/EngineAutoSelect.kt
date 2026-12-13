@@ -16,9 +16,13 @@ object EngineAutoSelect {
         val engine: VoiceEngineKind,
         val modelId: String,
         val installed: Boolean,
-        val enoughMemory: Boolean
+        val enoughMemory: Boolean,
+        /** Модель знает запрошенный язык (или язык не задан). */
+        val supportsLanguage: Boolean = true,
+        /** Движок есть в этой сборке для этого ABI. */
+        val supportedAbi: Boolean = true
     ) {
-        val usable: Boolean get() = installed && enoughMemory
+        val usable: Boolean get() = installed && enoughMemory && supportsLanguage && supportedAbi
     }
 
     fun choose(candidates: List<Candidate>): Candidate? =
@@ -29,8 +33,12 @@ object EngineAutoSelect {
         if (candidates.isEmpty()) return "Нет ни одной поддерживаемой модели"
         val installedAny = candidates.any { it.installed }
         return when {
+            candidates.none { it.supportedAbi } -> "Движки недоступны на этом устройстве"
             !installedAny -> "Ни одна модель не скачана"
-            candidates.none { it.enoughMemory } -> "Для скачанных моделей не хватает памяти"
+            candidates.filter { it.installed }.none { it.supportsLanguage } ->
+                "Скачанные модели не поддерживают выбранный язык"
+            candidates.filter { it.installed }.none { it.enoughMemory } ->
+                "Для скачанных моделей не хватает памяти"
             else -> "Нет готового движка"
         }
     }

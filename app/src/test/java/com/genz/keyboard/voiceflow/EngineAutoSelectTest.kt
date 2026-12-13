@@ -8,8 +8,14 @@ import org.junit.Test
 
 class EngineAutoSelectTest {
 
-    private fun c(engine: VoiceEngineKind, model: String, installed: Boolean, mem: Boolean = true) =
-        Candidate(engine, model, installed, mem)
+    private fun c(
+        engine: VoiceEngineKind,
+        model: String,
+        installed: Boolean,
+        mem: Boolean = true,
+        lang: Boolean = true,
+        abi: Boolean = true
+    ) = Candidate(engine, model, installed, mem, lang, abi)
 
     @Test
     fun `nothing installed means no engine`() {
@@ -67,5 +73,35 @@ class EngineAutoSelectTest {
     @Test
     fun `empty catalogue explains itself`() {
         assertEquals("Нет ни одной поддерживаемой модели", EngineAutoSelect.explain(emptyList()))
+    }
+
+    @Test
+    fun `a model in the wrong language is skipped`() {
+        val list = listOf(
+            c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, lang = false),
+            c(VoiceEngineKind.LOCAL, "tiny", installed = true)
+        )
+        assertEquals(VoiceEngineKind.LOCAL, EngineAutoSelect.choose(list)?.engine)
+    }
+
+    @Test
+    fun `no language support anywhere explains itself`() {
+        val list = listOf(c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, lang = false))
+        assertEquals("Скачанные модели не поддерживают выбранный язык", EngineAutoSelect.explain(list))
+    }
+
+    @Test
+    fun `an engine missing from this ABI is skipped`() {
+        val list = listOf(
+            c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, abi = false),
+            c(VoiceEngineKind.LOCAL, "tiny", installed = true)
+        )
+        assertEquals(VoiceEngineKind.LOCAL, EngineAutoSelect.choose(list)?.engine)
+    }
+
+    @Test
+    fun `no engine for this ABI explains itself`() {
+        val list = listOf(c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, abi = false))
+        assertEquals("Движки недоступны на этом устройстве", EngineAutoSelect.explain(list))
     }
 }

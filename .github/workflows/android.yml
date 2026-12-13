@@ -96,8 +96,10 @@ jobs:
       # Три отдельных сборки: каждая перезаписывает каталог outputs, поэтому копируем сразу.
       - name: Build arm64-v8a APK
         run: |
-          ./gradlew assembleStandardDebug -PabiSplit=arm64-v8a --stacktrace
+          # universal APK exists right now, before the split builds rewrite outputs
           mkdir -p ci-abi
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk ci-abi/GenZ-Keyboard-1.1.0-beta.1-universal.apk
+          ./gradlew assembleStandardDebug -PabiSplit=arm64-v8a --stacktrace
           cp app/build/outputs/apk/standard/debug/*arm64-v8a*.apk ci-abi/GenZ-Keyboard-1.1.0-beta.1-arm64-v8a.apk
 
       - name: Build armeabi-v7a APK
@@ -107,7 +109,6 @@ jobs:
 
       - name: Collect universal APK and verify the three
         run: |
-          cp ci-out/*.apk ci-abi/GenZ-Keyboard-1.1.0-beta.1-universal.apk
           cd ci-abi && ls -lh && sha256sum *.apk | tee SHA256SUMS.txt
           for f in *.apk; do
             n=$(unzip -l "$f" | grep -c 'lib/.*\.so$')

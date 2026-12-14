@@ -1,5 +1,7 @@
 package com.genz.keyboard.voiceflow
 
+import com.genz.keyboard.tr
+
 /**
  * Правило выбора движка в режиме «Авто».
  *

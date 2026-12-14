@@ -385,9 +385,11 @@ internal fun ActionItem(
     title: String,
     subtitle: String?,
     onClick: () -> Unit,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    /** Строка только показывает состояние: без стрелки и без нажатия — иначе выглядит как переход. */
+    interactive: Boolean = true
 ) {
-    GroupItem(onClick = onClick) {
+    GroupItem(onClick = if (interactive) onClick else null) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -395,7 +397,7 @@ internal fun ActionItem(
         ) {
             Box(Modifier.weight(1f)) { ItemTitle(icon, title, subtitle) }
             if (trailing != null) trailing()
-            else Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (interactive) Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

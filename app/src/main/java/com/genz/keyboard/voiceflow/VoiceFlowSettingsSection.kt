@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
@@ -436,41 +437,69 @@ private fun VoicePrivacySection() {
 private fun VoiceDiagnosticsSection() {
     val context = LocalContext.current
     val cfg = remember { VoiceFlowPrefs.read(context) }
-    val model = WhisperModelManager.byId(cfg.modelId)
-    val nativeLoaded = WhisperNative.loaded
-    val installed = WhisperModelManager.installed(context, cfg.modelId)
-    val memory = WhisperModelManager.memoryCheck(context, model)
     val mic = hasMicPermission(context)
 
     SettingsSection(tr("Диагностика")) {
-        ActionItem(
-            Icons.Rounded.Troubleshoot,
-            if (nativeLoaded) tr("whisper.cpp загружен") else tr("whisper.cpp недоступен"),
-            if (nativeLoaded) tr("Нативная библиотека в этой сборке есть и загружается")
-            else tr("В этой сборке нет libgenzwhisper.so — локальное распознавание не заработает"),
-            onClick = {}
+        val engine = VoiceEngineKind.from(cfg.engine)
+        val sherpaModel = SherpaModelManager.byId(cfg.sherpaModelId)
+        val whisperModel = WhisperModelManager.byId(cfg.modelId)
+        val diag = VoiceDiagnostics.rows(
+            VoiceDiagnostics.Input(
+                engine = engine,
+                whisperLoaded = WhisperNative.loaded,
+                sherpaSupportedAbi = SherpaNative.supportedAbi,
+                sherpaLoaded = SherpaNative.loaded,
+                modelTitle = when (engine) {
+                    VoiceEngineKind.LOCAL -> whisperModel.title
+                    VoiceEngineKind.SHERPA -> sherpaModel.title
+                    VoiceEngineKind.AUTO -> if (SherpaModelManager.installed(context, sherpaModel)) sherpaModel.title
+                    else whisperModel.title
+                    else -> null
+                },
+                modelInstalled = when (engine) {
+                    VoiceEngineKind.LOCAL -> WhisperModelManager.installed(context, cfg.modelId)
+                    VoiceEngineKind.SHERPA -> SherpaModelManager.installed(context, sherpaModel)
+                    VoiceEngineKind.AUTO -> SherpaModelManager.installed(context, sherpaModel) ||
+                        WhisperModelManager.installed(context, cfg.modelId)
+                    else -> true
+                },
+                memoryEnough = if (engine == VoiceEngineKind.SHERPA) SherpaMemory.check(context, sherpaModel).enough
+                else WhisperModelManager.memoryCheck(context, whisperModel).enough,
+                memoryRequiredMb = (if (engine == VoiceEngineKind.SHERPA) SherpaModelManager.requiredBytesFor(sherpaModel)
+                else 0L) / (1024 * 1024),
+                memoryAvailableMb = run {
+                    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                    val info = android.app.ActivityManager.MemoryInfo()
+                    am?.getMemoryInfo(info)
+                    (info.availMem) / (1024 * 1024)
+                },
+                micGranted = mic
+            )
         )
+        diag.forEach { row ->
+            ActionItem(
+                icon = when (row.kind) {
+                    VoiceDiagnostics.Row.Kind.LIBRARY -> Icons.Rounded.Troubleshoot
+                    VoiceDiagnostics.Row.Kind.MODEL -> Icons.Rounded.CloudDownload
+                    VoiceDiagnostics.Row.Kind.MEMORY -> Icons.Rounded.Memory
+                    VoiceDiagnostics.Row.Kind.MICROPHONE -> Icons.Rounded.Mic
+                    else -> Icons.Rounded.Info
+                },
+                title = row.title,
+                subtitle = row.detail,
+                onClick = {},
+                interactive = false
+            )
+        }
         ActionItem(
-            Icons.Rounded.CloudDownload,
-            if (installed) tr("Модель «{0}» на месте", model.title) else tr("Модель «{0}» не скачана", model.title),
-            if (installed) tr("Размер совпадает с ожидаемым ({0} МБ)", model.sizeMb)
-            else tr("Откройте раздел модели выше и скачайте её"),
-            onClick = {}
-        )
-        ActionItem(
-            Icons.Rounded.Memory,
-            if (memory.enough) tr("Памяти хватает") else tr("Памяти не хватает"),
-            tr("Нужно {0} МБ, свободно {1} МБ", memory.requiredBytes / (1024 * 1024), memory.availableBytes / (1024 * 1024)),
-            onClick = {}
-        )
-        ActionItem(
-            Icons.Rounded.Mic,
-            if (mic) tr("Разрешение на микрофон есть") else tr("Разрешения на микрофон нет"),
+            Icons.Rounded.CheckCircle,
+            VoiceDiagnostics.summary(diag),
             null,
-            onClick = {}
+            onClick = {},
+            interactive = false
         )
     }
-}
+
 
 /** Языки, которые реально имеет смысл предлагать: остальное — язык клавиатуры. */
 private val LANGUAGE_CHOICES: List<Pair<String, String>> = listOf(

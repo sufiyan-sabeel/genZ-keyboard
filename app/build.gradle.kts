@@ -51,6 +51,19 @@ android {
     }
     val releaseStore = localProps.getProperty("RELEASE_STORE_FILE")?.let { rootProject.file(it) }?.takeIf { it.exists() }
     signingConfigs {
+        // Постоянный ключ тестовых сборок. Приходит из секретов CI, на диск кладётся только
+        // в $RUNNER_TEMP. Без секретов поведение прежнее — обычный debug-ключ.
+        val testStore = System.getenv("GENZ_TEST_KEYSTORE")?.takeIf { it.isNotBlank() }
+        if (testStore != null && file(testStore).isFile) {
+            create("persistentTest") {
+                storeFile = file(testStore)
+                storePassword = System.getenv("GENZ_TEST_STORE_PASSWORD")
+                keyAlias = System.getenv("GENZ_TEST_KEY_ALIAS")
+                keyPassword = System.getenv("GENZ_TEST_KEY_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
         getByName("debug") {
             enableV2Signing = true
             enableV3Signing = true
@@ -82,6 +95,7 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
+            signingConfig = signingConfigs.findByName("persistentTest") ?: signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isDebuggable = true

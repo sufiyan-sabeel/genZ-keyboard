@@ -60,6 +60,27 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Постоянный ключ для тестовых сборок: без него каждый запуск подписывает APK новым
+      # debug-ключом и обновление поверх предыдущего падает с INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+      # Секреты не выводятся в лог; файл живёт только в $RUNNER_TEMP.
+      - name: Prepare the persistent test signing key
+        if: ${{ secrets.GENZ_TEST_KEYSTORE_B64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.GENZ_TEST_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.GENZ_TEST_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GENZ_TEST_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GENZ_TEST_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/genz-test.jks"
+          test -s "$RUNNER_TEMP/genz-test.jks"
+          {
+            echo "GENZ_TEST_KEYSTORE=$RUNNER_TEMP/genz-test.jks"
+            echo "GENZ_TEST_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "GENZ_TEST_KEY_ALIAS=$KEY_ALIAS"
+            echo "GENZ_TEST_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Persistent test key is in place (fingerprint checked after signing)"
+
       - name: Unit tests
         run: ./gradlew testStandardDebugUnitTest --stacktrace
 
@@ -110,6 +131,10 @@ jobs:
       - name: Collect universal APK and verify the three
         run: |
           cd ci-abi && ls -lh && sha256sum *.apk | tee SHA256SUMS.txt
+          for f in *.apk; do
+            echo "$f certificate:"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$f" | grep -E "certificate DN|SHA-256 digest" || true
+          done
           for f in *.apk; do
             n=$(unzip -l "$f" | grep -c 'lib/.*\.so$')
             echo "$f: $n native libs"

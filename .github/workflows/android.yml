@@ -147,7 +147,7 @@ jobs:
       - name: Upload ABI APKs
         uses: actions/upload-artifact@v4
         with:
-          name: genz-keyboard-abi-apks
+          name: genz-keyboard-beta2-abi-apks
           path: |
             ci-abi/*.apk
             ci-abi/SHA256SUMS.txt

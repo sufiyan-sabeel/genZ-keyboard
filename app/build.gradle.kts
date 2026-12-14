@@ -96,7 +96,9 @@ android {
         }
         debug {
             signingConfig = signingConfigs.findByName("persistentTest") ?: signingConfigs.getByName("debug")
-            applicationIdSuffix = ".debug"
+            // Отдельный package для тестовых сборок: ставится рядом с продовой клавиатурой и с
+            // прошлыми бетами, не задевая их данные и не требуя удаления.
+            applicationIdSuffix = ".beta2"
             versionNameSuffix = "-debug"
             isDebuggable = true
         }

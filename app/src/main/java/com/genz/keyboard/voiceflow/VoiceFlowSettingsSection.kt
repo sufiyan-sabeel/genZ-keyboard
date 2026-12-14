@@ -438,7 +438,7 @@ private fun VoiceDiagnosticsSection() {
     val context = LocalContext.current
     val cfg = remember { VoiceFlowPrefs.read(context) }
     val mic = hasMicPermission(context)
-    val engine = VoiceEngineKind.from(cfg.engine)
+    val engine = cfg.engine
     val sherpaModel = SherpaModelManager.byId(cfg.sherpaModelId)
     val whisperModel = WhisperModelManager.byId(cfg.modelId)
     val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager

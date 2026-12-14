@@ -30,16 +30,16 @@ object EngineAutoSelect {
 
     /** Человеческая причина, когда ничего не готово. */
     fun explain(candidates: List<Candidate>): String {
-        if (candidates.isEmpty()) return "Нет ни одной поддерживаемой модели"
+        if (candidates.isEmpty()) return tr("Нет ни одной поддерживаемой модели")
         val installedAny = candidates.any { it.installed }
         return when {
-            candidates.none { it.supportedAbi } -> "Движки недоступны на этом устройстве"
-            !installedAny -> "Ни одна модель не скачана"
+            candidates.none { it.supportedAbi } -> tr("Движки недоступны на этом устройстве")
+            !installedAny -> tr("Ни одна модель не скачана")
             candidates.filter { it.installed }.none { it.supportsLanguage } ->
-                "Скачанные модели не поддерживают выбранный язык"
+                tr("Скачанные модели не поддерживают выбранный язык")
             candidates.filter { it.installed }.none { it.enoughMemory } ->
-                "Для скачанных моделей не хватает памяти"
-            else -> "Нет готового движка"
+                tr("Для скачанных моделей не хватает памяти")
+            else -> tr("Нет готового движка")
         }
     }
 }

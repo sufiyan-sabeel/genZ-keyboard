@@ -47,6 +47,26 @@ class VoiceFlowLocalizationTest {
     }
 
     @Test
+    fun `every app string has an English translation`() {
+        val root = listOf(
+            File("src/main/java/com/genz/keyboard"),
+            File("app/src/main/java/com/genz/keyboard")
+        ).firstOrNull { it.isDirectory }
+        assertTrue("sources not found from ${File(".").absolutePath}", root != null)
+
+        val pattern = Regex("""tr\("([^"]+)"""")
+        val missing = sortedSetOf<String>()
+        root!!.walkTopDown().filter { it.extension == "kt" && it.name != "I18n.kt" }.forEach { file ->
+            file.readText().split('\n').forEach { line ->
+                pattern.findAll(line.substringBefore("//")).forEach { m ->
+                    if (m.groupValues[1] !in EN_STRINGS) missing.add(m.groupValues[1])
+                }
+            }
+        }
+        assertTrue("missing English translations app-wide: ${missing.joinToString(" | ")}", missing.isEmpty())
+    }
+
+    @Test
     fun `no english value is still russian`() {
         val cyrillic = Regex("[А-Яа-яЁё]")
         // эти два значения намеренно русские: название языка и пример раскладки

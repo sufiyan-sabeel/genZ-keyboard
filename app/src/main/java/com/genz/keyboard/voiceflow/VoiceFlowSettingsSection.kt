@@ -74,7 +74,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
         ToggleItem(
             Icons.Rounded.Mic,
             "GenZ VoiceFlow",
-            "Голосовая панель в клавиатуре: запись, расшифровка, проверка текста и вставка. Выключено — прежний системный голосовой ввод",
+            tr("Голосовая панель в клавиатуре: запись, расшифровка, проверка текста и вставка. Выключено — прежний системный голосовой ввод"),
             cfg.enabled
         ) { save(cfg.copy(enabled = it)) }
 
@@ -88,8 +88,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
         ChoiceItem(
             Icons.Rounded.Mic,
-            "Чем распознавать речь",
-            "Авто — первый движок с готовой моделью. sherpa-onnx и whisper.cpp работают без интернета. Облако — по ключу ИИ",
+            tr("Чем распознавать речь"),
+            tr("Авто — первый движок с готовой моделью. sherpa-onnx и whisper.cpp работают без интернета. Облако — по ключу ИИ"),
             listOf(
                 VoiceEngineKind.AUTO.id to tr("Авто"),
                 VoiceEngineKind.SHERPA.id to tr("sherpa-onnx"),
@@ -102,8 +102,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
         ChoiceItem(
             Icons.Rounded.Translate,
-            "Язык распознавания",
-            "По умолчанию — язык клавиатуры",
+            tr("Язык распознавания"),
+            tr("По умолчанию — язык клавиатуры"),
             LANGUAGE_CHOICES,
             cfg.languageTag.ifBlank { "auto" }
         ) { id -> save(cfg.copy(languageTag = if (id == "auto") "" else id)) }
@@ -117,9 +117,9 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
             ChoiceItem(
                 Icons.Rounded.CloudDownload,
-                "Модель распознавания",
-                "Больше модель — точнее и медленнее. Скачивается один раз",
-                WhisperModelManager.CATALOG.map { it.id to "${it.title} · ${it.sizeMb} МБ" },
+                tr("Модель распознавания"),
+                tr("Больше модель — точнее и медленнее. Скачивается один раз"),
+                WhisperModelManager.CATALOG.map { it.id to "${it.title} · ${it.sizeMb} ${tr('МБ')}" },
                 cfg.modelId
             ) { id -> save(cfg.copy(modelId = id)) }
 
@@ -178,8 +178,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     SettingsSection(tr("Улучшение текста")) {
         ChoiceItem(
             Icons.Rounded.AutoFixHigh,
-            "Режим",
-            "Что делать с распознанным текстом. Чистка работает без ключа и без интернета",
+            tr("Режим"),
+            tr("Что делать с распознанным текстом. Чистка работает без ключа и без интернета"),
             listOf(
                 EnhanceMode.ORIGINAL.id to tr("Как распознано"),
                 EnhanceMode.CLEAN.id to tr("Чистка на телефоне"),
@@ -194,8 +194,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
         ) {
             ChoiceItem(
                 Icons.Rounded.RecordVoiceOver,
-                "Тон",
-                "Как звучит текст после ИИ",
+                tr("Тон"),
+                tr("Как звучит текст после ИИ"),
                 listOf(
                     WritingTone.NEUTRAL.id to tr("Нейтральный"),
                     WritingTone.CASUAL.id to tr("Дружелюбный"),
@@ -219,8 +219,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
         ChoiceItem(
             Icons.Rounded.Translate,
-            "Перевод",
-            "Распознанный текст переводится отдельным запросом и показывается рядом с оригиналом",
+            tr("Перевод"),
+            tr("Распознанный текст переводится отдельным запросом и показывается рядом с оригиналом"),
             listOf(
                 "" to tr("Не переводить"),
                 "en" to "English",
@@ -252,9 +252,9 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
             ChoiceItem(
                 Icons.Rounded.CloudDownload,
-                "Модель sherpa-onnx",
-                "Движок Phone Whisper. Только проверенные модели: их формат подтверждён",
-                SherpaModelManager.CATALOG.map { it.id to "${it.title} · ${it.downloadMb} МБ · ${it.languages}" },
+                tr("Модель sherpa-onnx"),
+                tr("Движок Phone Whisper. Только проверенные модели: их формат подтверждён"),
+                SherpaModelManager.CATALOG.map { it.id to "${it.title} · ${it.downloadMb} ${tr('МБ')} · ${it.languages}" },
                 cfg.sherpaModelId
             ) { id -> save(cfg.copy(sherpaModelId = id)) }
 
@@ -272,7 +272,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 !installed -> ActionItem(
                     Icons.Rounded.CloudDownload,
                     tr("Скачать модель «{0}»", model.title),
-                    "${model.hint} · ${model.downloadMb} МБ",
+                    "${model.hint} · ${model.downloadMb} ${tr('МБ')}",
                     onClick = {
                         val storage = SherpaModelManager.storageCheck(context, model)
                         if (storage != null) {
@@ -358,8 +358,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     SettingsSection(tr("Текст и команды")) {
         ChoiceItem(
             Icons.Rounded.Spellcheck,
-            "Чистка расшифровки",
-            "Без чистки — как распознано. Без ИИ — убрать «э-э» и повторы. ИИ — ещё и знаки, оговорки",
+            tr("Чистка расшифровки"),
+            tr("Без чистки — как распознано. Без ИИ — убрать «э-э» и повторы. ИИ — ещё и знаки, оговорки"),
             listOf(
                 CleanupMode.OFF.id to tr("Выкл"),
                 CleanupMode.LOCAL.id to tr("Без ИИ"),
@@ -370,8 +370,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
         ToggleItem(
             Icons.Rounded.RecordVoiceOver,
-            "Голосовые команды",
-            "«Точка», «новая строка», «удали предложение» — только когда команда стоит в конце фразы отдельно",
+            tr("Голосовые команды"),
+            tr("«Точка», «новая строка», «удали предложение» — только когда команда стоит в конце фразы отдельно"),
             cfg.commands
         ) { save(cfg.copy(commands = it)) }
     }
@@ -379,8 +379,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     SettingsSection(tr("История")) {
         ToggleItem(
             Icons.Rounded.Translate,
-            "Помнить последние расшифровки",
-            "Хранить до 20 последних расшифровок на телефоне, чтобы вернуть текст после вставки",
+            tr("Помнить последние расшифровки"),
+            tr("Хранить до 20 последних расшифровок на телефоне, чтобы вернуть текст после вставки"),
             cfg.keepHistory
         ) { on ->
             save(cfg.copy(keepHistory = on))
@@ -502,7 +502,7 @@ private fun VoiceDiagnosticsSection() {
 
 /** Языки, которые реально имеет смысл предлагать: остальное — язык клавиатуры. */
 private val LANGUAGE_CHOICES: List<Pair<String, String>> = listOf(
-    "auto" to "Как на клавиатуре",
+    "auto" to tr("Как на клавиатуре"),
     "ru-RU" to "Русский",
     "en-US" to "English (US)",
     "en-GB" to "English (UK)",

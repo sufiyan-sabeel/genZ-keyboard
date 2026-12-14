@@ -63,7 +63,7 @@ object SherpaModelManager {
             diskBytes = 44_676_202L,
             languages = "English",
             family = SherpaFamily.MOONSHINE,
-            hint = "Самая лёгкая: быстрый старт и мало памяти. Только английский",
+            hint = tr("Самая лёгкая: быстрый старт и мало памяти. Только английский"),
             recommended = true
         ),
         SherpaModel(
@@ -76,7 +76,7 @@ object SherpaModelManager {
             diskBytes = 131_684_000L,
             languages = "English",
             family = SherpaFamily.NEMO_CTC,
-            hint = "Точнее Moonshine, но занимает больше памяти. Только английский"
+            hint = tr("Точнее Moonshine, но занимает больше памяти. Только английский")
         )
     )
 

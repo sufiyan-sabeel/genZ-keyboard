@@ -1,6 +1,7 @@
 package com.genz.keyboard.voiceflow
 
 import com.genz.keyboard.voiceflow.EngineAutoSelect.Candidate
+import com.genz.keyboard.tr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -24,14 +25,14 @@ class EngineAutoSelectTest {
             c(VoiceEngineKind.LOCAL, "tiny", installed = false)
         )
         assertNull(EngineAutoSelect.choose(list))
-        assertEquals("Ни одна модель не скачана", EngineAutoSelect.explain(list))
+        assertEquals(tr("Ни одна модель не скачана"), EngineAutoSelect.explain(list))
     }
 
     @Test
     fun `installed but low memory is not usable`() {
         val list = listOf(c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, mem = false))
         assertNull(EngineAutoSelect.choose(list))
-        assertEquals("Для скачанных моделей не хватает памяти", EngineAutoSelect.explain(list))
+        assertEquals(tr("Для скачанных моделей не хватает памяти"), EngineAutoSelect.explain(list))
     }
 
     @Test
@@ -72,7 +73,7 @@ class EngineAutoSelectTest {
 
     @Test
     fun `empty catalogue explains itself`() {
-        assertEquals("Нет ни одной поддерживаемой модели", EngineAutoSelect.explain(emptyList()))
+        assertEquals(tr("Нет ни одной поддерживаемой модели"), EngineAutoSelect.explain(emptyList()))
     }
 
     @Test
@@ -87,7 +88,7 @@ class EngineAutoSelectTest {
     @Test
     fun `no language support anywhere explains itself`() {
         val list = listOf(c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, lang = false))
-        assertEquals("Скачанные модели не поддерживают выбранный язык", EngineAutoSelect.explain(list))
+        assertEquals(tr("Скачанные модели не поддерживают выбранный язык"), EngineAutoSelect.explain(list))
     }
 
     @Test
@@ -102,6 +103,6 @@ class EngineAutoSelectTest {
     @Test
     fun `no engine for this ABI explains itself`() {
         val list = listOf(c(VoiceEngineKind.SHERPA, "moonshine-tiny", installed = true, abi = false))
-        assertEquals("Движки недоступны на этом устройстве", EngineAutoSelect.explain(list))
+        assertEquals(tr("Движки недоступны на этом устройстве"), EngineAutoSelect.explain(list))
     }
 }

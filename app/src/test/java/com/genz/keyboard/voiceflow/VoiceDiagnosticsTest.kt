@@ -1,5 +1,6 @@
 package com.genz.keyboard.voiceflow
 
+import com.genz.keyboard.tr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,7 +58,7 @@ class VoiceDiagnosticsTest {
         val rows = VoiceDiagnostics.rows(input(VoiceEngineKind.SHERPA, sherpaLoaded = false))
         val library = rows.first { it.kind == VoiceDiagnostics.Row.Kind.LIBRARY }
         assertFalse(library.ok)
-        assertFalse(library.title.contains("загружен"))
+        assertFalse(library.title.contains(tr("загружен")))
     }
 
     @Test
@@ -65,7 +66,7 @@ class VoiceDiagnosticsTest {
         val rows = VoiceDiagnostics.rows(input(VoiceEngineKind.SHERPA, sherpaAbi = false))
         val library = rows.first { it.kind == VoiceDiagnostics.Row.Kind.LIBRARY }
         assertFalse(library.ok)
-        assertTrue(library.title.contains("arm64"))
+        assertTrue(library.detail?.contains("arm64") == true)
     }
 
     @Test
@@ -78,19 +79,19 @@ class VoiceDiagnosticsTest {
     @Test
     fun `summary names the first blocking reason`() {
         val noModel = VoiceDiagnostics.rows(input(VoiceEngineKind.SHERPA, modelInstalled = false))
-        assertEquals("Нужно скачать модель", VoiceDiagnostics.summary(noModel))
+        assertEquals(tr("Нужно скачать модель"), VoiceDiagnostics.summary(noModel))
 
         val noLib = VoiceDiagnostics.rows(input(VoiceEngineKind.SHERPA, sherpaLoaded = false))
-        assertEquals("Движок недоступен в этой сборке", VoiceDiagnostics.summary(noLib))
+        assertEquals(tr("Движок недоступен в этой сборке"), VoiceDiagnostics.summary(noLib))
 
         val ok = VoiceDiagnostics.rows(input(VoiceEngineKind.SHERPA))
-        assertEquals("Готово к диктовке", VoiceDiagnostics.summary(ok))
+        assertEquals(tr("Готово к диктовке"), VoiceDiagnostics.summary(ok))
     }
 
     @Test
     fun `a missing microphone alone does not block the summary`() {
         val rows = VoiceDiagnostics.rows(input(VoiceEngineKind.LOCAL, mic = false))
-        assertEquals("Готово к диктовке", VoiceDiagnostics.summary(rows))
+        assertEquals(tr("Готово к диктовке"), VoiceDiagnostics.summary(rows))
         assertTrue(rows.any { it.kind == VoiceDiagnostics.Row.Kind.MICROPHONE && !it.ok })
     }
 }

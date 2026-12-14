@@ -19,8 +19,8 @@ android {
         applicationId = "com.genz.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.1.0-beta.1"
+        versionCode = 14
+        versionName = "1.1.0-beta.2"
         vectorDrawables {
             useSupportLibrary = true
         }

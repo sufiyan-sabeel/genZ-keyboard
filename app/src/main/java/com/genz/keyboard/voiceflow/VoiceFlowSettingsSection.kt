@@ -438,44 +438,43 @@ private fun VoiceDiagnosticsSection() {
     val context = LocalContext.current
     val cfg = remember { VoiceFlowPrefs.read(context) }
     val mic = hasMicPermission(context)
+    val engine = VoiceEngineKind.from(cfg.engine)
+    val sherpaModel = SherpaModelManager.byId(cfg.sherpaModelId)
+    val whisperModel = WhisperModelManager.byId(cfg.modelId)
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    val memInfo = android.app.ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+
+    val diag = VoiceDiagnostics.rows(
+        VoiceDiagnostics.Input(
+            engine = engine,
+            whisperLoaded = WhisperNative.loaded,
+            sherpaSupportedAbi = SherpaNative.supportedAbi,
+            sherpaLoaded = SherpaNative.loaded,
+            modelTitle = when (engine) {
+                VoiceEngineKind.LOCAL -> whisperModel.title
+                VoiceEngineKind.SHERPA -> sherpaModel.title
+                VoiceEngineKind.AUTO ->
+                    if (SherpaModelManager.installed(context, sherpaModel)) sherpaModel.title
+                    else whisperModel.title
+                else -> null
+            },
+            modelInstalled = when (engine) {
+                VoiceEngineKind.LOCAL -> WhisperModelManager.installed(context, cfg.modelId)
+                VoiceEngineKind.SHERPA -> SherpaModelManager.installed(context, sherpaModel)
+                VoiceEngineKind.AUTO -> SherpaModelManager.installed(context, sherpaModel) ||
+                    WhisperModelManager.installed(context, cfg.modelId)
+                else -> true
+            },
+            memoryEnough = if (engine == VoiceEngineKind.SHERPA) SherpaMemory.check(context, sherpaModel).enough
+            else WhisperModelManager.memoryCheck(context, whisperModel).enough,
+            memoryRequiredMb = if (engine == VoiceEngineKind.SHERPA)
+                SherpaModelManager.requiredBytesFor(sherpaModel) / (1024 * 1024) else 0L,
+            memoryAvailableMb = memInfo.availMem / (1024 * 1024),
+            micGranted = mic
+        )
+    )
 
     SettingsSection(tr("Диагностика")) {
-        val engine = VoiceEngineKind.from(cfg.engine)
-        val sherpaModel = SherpaModelManager.byId(cfg.sherpaModelId)
-        val whisperModel = WhisperModelManager.byId(cfg.modelId)
-        val diag = VoiceDiagnostics.rows(
-            VoiceDiagnostics.Input(
-                engine = engine,
-                whisperLoaded = WhisperNative.loaded,
-                sherpaSupportedAbi = SherpaNative.supportedAbi,
-                sherpaLoaded = SherpaNative.loaded,
-                modelTitle = when (engine) {
-                    VoiceEngineKind.LOCAL -> whisperModel.title
-                    VoiceEngineKind.SHERPA -> sherpaModel.title
-                    VoiceEngineKind.AUTO -> if (SherpaModelManager.installed(context, sherpaModel)) sherpaModel.title
-                    else whisperModel.title
-                    else -> null
-                },
-                modelInstalled = when (engine) {
-                    VoiceEngineKind.LOCAL -> WhisperModelManager.installed(context, cfg.modelId)
-                    VoiceEngineKind.SHERPA -> SherpaModelManager.installed(context, sherpaModel)
-                    VoiceEngineKind.AUTO -> SherpaModelManager.installed(context, sherpaModel) ||
-                        WhisperModelManager.installed(context, cfg.modelId)
-                    else -> true
-                },
-                memoryEnough = if (engine == VoiceEngineKind.SHERPA) SherpaMemory.check(context, sherpaModel).enough
-                else WhisperModelManager.memoryCheck(context, whisperModel).enough,
-                memoryRequiredMb = (if (engine == VoiceEngineKind.SHERPA) SherpaModelManager.requiredBytesFor(sherpaModel)
-                else 0L) / (1024 * 1024),
-                memoryAvailableMb = run {
-                    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
-                    val info = android.app.ActivityManager.MemoryInfo()
-                    am?.getMemoryInfo(info)
-                    (info.availMem) / (1024 * 1024)
-                },
-                micGranted = mic
-            )
-        )
         diag.forEach { row ->
             ActionItem(
                 icon = when (row.kind) {
@@ -499,7 +498,7 @@ private fun VoiceDiagnosticsSection() {
             interactive = false
         )
     }
-
+}
 
 /** Языки, которые реально имеет смысл предлагать: остальное — язык клавиатуры. */
 private val LANGUAGE_CHOICES: List<Pair<String, String>> = listOf(

@@ -85,6 +85,10 @@ class VoiceFlowController(
     var cleanupNote by mutableStateOf<String?>(null)
         private set
 
+    /** Перевод распознанного текста, если он запрошен в настройках. Показывается отдельно. */
+    var translation by mutableStateOf<String?>(null)
+        private set
+
     /** Почему «Авто» не смог выбрать движок — показывается в панели. */
     private var autoReason: String? = null
 
@@ -430,13 +434,18 @@ class VoiceFlowController(
                 original = raw
                 phase = Phase.CLEANING
                 status = tr("Привожу текст в порядок…")
-                val res = VoiceFlowCleanup.clean(
-                    context, raw, languageTag,
-                    VoiceFlowPrivacy.effectiveCleanup(privacy, config.cleanup),
-                    AiKeys.of(settingsProvider())
+                // режим и тон берутся из настроек; приватность может понизить режим до чистки
+                val request = EnhanceRequest(
+                    mode = if (VoiceFlowPrivacy.effectiveCleanup(privacy, config.cleanup) == CleanupMode.OFF)
+                        EnhanceMode.ORIGINAL else EnhanceMode.from(config.enhanceMode),
+                    tone = WritingTone.from(config.tone),
+                    sourceLanguage = languageTag.substringBefore('-').lowercase(),
+                    targetLanguage = config.translateTo.takeIf { it.isNotBlank() }
                 )
-                cleaned = res.cleaned
-                cleanupNote = res.note
+                val res = VoiceFlowCleanup.enhance(context, raw, request, AiKeys.of(settingsProvider()))
+                cleaned = res.enhanced
+                translation = res.translated
+                cleanupNote = res.note ?: res.error
                 progress = 1f
 
                 // команда в конце фразы исполняется сразу, остальное показываем на проверку

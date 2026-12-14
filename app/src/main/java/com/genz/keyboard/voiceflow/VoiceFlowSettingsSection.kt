@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.genz.keyboard.ActionItem
+import com.genz.keyboard.AiFix
 import com.genz.keyboard.AiKeys
 import com.genz.keyboard.ChoiceItem
 import com.genz.keyboard.KeyboardPrefs
@@ -167,6 +168,75 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     }
                 )
             }
+        }
+    }
+
+    SettingsSection(tr("Улучшение текста")) {
+        ChoiceItem(
+            Icons.Rounded.AutoFixHigh,
+            "Режим",
+            "Что делать с распознанным текстом. Чистка работает без ключа и без интернета",
+            listOf(
+                EnhanceMode.ORIGINAL.id to tr("Как распознано"),
+                EnhanceMode.CLEAN.id to tr("Чистка на телефоне"),
+                EnhanceMode.GRAMMAR.id to tr("ИИ: грамматика"),
+                EnhanceMode.NATURAL.id to tr("ИИ: естественнее")
+            ),
+            cfg.enhanceMode
+        ) { id -> save(cfg.copy(enhanceMode = id)) }
+
+        if (EnhanceMode.from(cfg.enhanceMode) == EnhanceMode.GRAMMAR ||
+            EnhanceMode.from(cfg.enhanceMode) == EnhanceMode.NATURAL
+        ) {
+            ChoiceItem(
+                Icons.Rounded.RecordVoiceOver,
+                "Тон",
+                "Как звучит текст после ИИ",
+                listOf(
+                    WritingTone.NEUTRAL.id to tr("Нейтральный"),
+                    WritingTone.CASUAL.id to tr("Дружелюбный"),
+                    WritingTone.FORMAL.id to tr("Формальный"),
+                    WritingTone.PROFESSIONAL.id to tr("Деловой"),
+                    WritingTone.FRIENDLY.id to tr("Тёплый"),
+                    WritingTone.CONCISE.id to tr("Короче")
+                ),
+                cfg.tone
+            ) { id -> save(cfg.copy(tone = id)) }
+
+            if (!AiFix.hasLlm(AiKeys.of(settings))) {
+                ActionItem(
+                    Icons.Rounded.Key,
+                    tr("Нужен ключ ИИ"),
+                    tr("Добавьте ключ OpenAI или Groq в настройках ИИ — без ключа останется чистка на телефоне"),
+                    onClick = {}
+                )
+            }
+        }
+
+        ChoiceItem(
+            Icons.Rounded.Translate,
+            "Перевод",
+            "Распознанный текст переводится отдельным запросом и показывается рядом с оригиналом",
+            listOf(
+                "" to tr("Не переводить"),
+                "en" to "English",
+                "hi" to "हिन्दी",
+                "kn" to "ಕನ್ನಡ",
+                "es" to "Español",
+                "de" to "Deutsch",
+                "fr" to "Français",
+                "ru" to "Русский"
+            ),
+            cfg.translateTo
+        ) { id -> save(cfg.copy(translateTo = id)) }
+
+        if (cfg.translateTo.isNotBlank()) {
+            ActionItem(
+                Icons.Rounded.Info,
+                tr("Перевод требует ИИ"),
+                tr("Без ключа ИИ текст останется без перевода — чистка на телефоне продолжит работать"),
+                onClick = {}
+            )
         }
     }
 

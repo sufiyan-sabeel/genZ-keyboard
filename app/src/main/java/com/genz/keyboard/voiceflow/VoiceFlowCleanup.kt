@@ -15,6 +15,14 @@ object VoiceFlowCleanup {
 
     data class Result(val cleaned: String, val usedAi: Boolean, val note: String? = null)
 
+    /** Запускает новый улучшатель и переводит его результат в прежний вид для вызывающего кода. */
+    suspend fun enhance(
+        context: Context,
+        raw: String,
+        request: EnhanceRequest,
+        keys: AiKeys
+    ): EnhanceResult = VoiceFlowTextEnhancer.enhance(context, raw, request, keys)
+
     suspend fun clean(
         context: Context,
         raw: String,

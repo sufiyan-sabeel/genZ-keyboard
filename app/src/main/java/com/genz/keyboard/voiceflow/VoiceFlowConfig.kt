@@ -53,6 +53,12 @@ data class VoiceFlowConfig(
     val modelId: String = "tiny",
     /** id модели из [SherpaModelManager.CATALOG]. */
     val sherpaModelId: String = "moonshine-tiny",
+    /** Что делать с распознанным текстом: без правок, чистка, ИИ-грамматика, ИИ-естественность. */
+    val enhanceMode: String = EnhanceMode.CLEAN.id,
+    /** Тон письма для ИИ. */
+    val tone: String = WritingTone.NEUTRAL.id,
+    /** Язык перевода, пусто — не переводить. */
+    val translateTo: String = "",
     val cleanup: CleanupMode = CleanupMode.LOCAL,
     /** Голосовые команды («новая строка», «точка») — по умолчанию включены. */
     val commands: Boolean = true,
@@ -107,6 +113,9 @@ object VoiceFlowPrefs {
             languageTag = p.getString("language", "") ?: "",
             modelId = p.getString("model", "tiny") ?: "tiny",
             sherpaModelId = p.getString("sherpa_model", "moonshine-tiny") ?: "moonshine-tiny",
+            enhanceMode = p.getString("enhance_mode", EnhanceMode.CLEAN.id) ?: EnhanceMode.CLEAN.id,
+            tone = p.getString("tone", WritingTone.NEUTRAL.id) ?: WritingTone.NEUTRAL.id,
+            translateTo = p.getString("translate_to", "") ?: "",
             cleanup = CleanupMode.from(p.getString("cleanup", null)),
             commands = p.getBoolean("commands", true),
             keepHistory = p.getBoolean("history", false),
@@ -122,6 +131,9 @@ object VoiceFlowPrefs {
             .putString("language", cfg.languageTag)
             .putString("model", cfg.modelId)
             .putString("sherpa_model", cfg.sherpaModelId)
+            .putString("enhance_mode", cfg.enhanceMode)
+            .putString("tone", cfg.tone)
+            .putString("translate_to", cfg.translateTo)
             .putString("cleanup", cfg.cleanup.id)
             .putBoolean("commands", cfg.commands)
             .putBoolean("history", cfg.keepHistory)

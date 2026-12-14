@@ -521,7 +521,6 @@ private fun VoiceDiagnosticsSection() {
                 title = row.title,
                 subtitle = row.detail,
                 onClick = {},
-                    interactive = false,
                 interactive = false
             )
         }
@@ -530,7 +529,6 @@ private fun VoiceDiagnosticsSection() {
             VoiceDiagnostics.summary(diag),
             null,
             onClick = {},
-                    interactive = false,
             interactive = false
         )
     }

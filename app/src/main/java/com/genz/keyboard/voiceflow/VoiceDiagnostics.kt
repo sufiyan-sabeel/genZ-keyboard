@@ -32,7 +32,9 @@ object VoiceDiagnostics {
         val memoryEnough: Boolean,
         val memoryRequiredMb: Long,
         val memoryAvailableMb: Long,
-        val micGranted: Boolean
+        val micGranted: Boolean,
+        /** Что выберет Auto прямо сейчас: «sherpa-onnx · Moonshine Tiny» или null. */
+        val autoPick: String? = null
     )
 
     /** Строки для выбранного движка. Никаких строк про движки, которые не выбраны. */
@@ -49,11 +51,22 @@ object VoiceDiagnostics {
                 title = tr("Облачное распознавание"),
                 detail = tr("Звук уходит на сервер, который вы указали в настройках ИИ")
             )
-            VoiceEngineKind.AUTO -> out += Row(
-                Row.Kind.ENGINE, ok = true,
-                title = tr("Авто"),
-                detail = tr("Движок выберется из установленных моделей при первом нажатии на микрофон")
-            )
+            VoiceEngineKind.AUTO -> {
+                val pick = input.autoPick
+                out += Row(
+                    Row.Kind.ENGINE, ok = pick != null,
+                    title = if (pick != null) tr("Авто · {0}", pick) else tr("Авто · движок не выбран"),
+                    detail = if (pick != null) tr("Этот движок выберется при нажатии на микрофон")
+                    else tr("Скачайте модель: без неё диктовка не начнётся")
+                )
+                // модель Auto тоже показывает, какую именно
+                out += Row(
+                    Row.Kind.MODEL, ok = pick != null,
+                    title = if (pick != null) tr("Готовый движок найден") else tr("Нет готового движка"),
+                    detail = if (pick != null) tr("Установленные модели совместимы с языком и памятью")
+                    else tr("Ни одна установленная модель не подходит")
+                )
+            }
             VoiceEngineKind.LOCAL -> {
                 out += Row(
                     Row.Kind.LIBRARY, ok = input.whisperLoaded,

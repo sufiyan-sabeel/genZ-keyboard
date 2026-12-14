@@ -124,7 +124,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
             ) { id -> save(cfg.copy(modelId = id)) }
 
             if (!memory.enough) {
-                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {})
+                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {}, interactive = false)
             }
 
             if (downloading == model.id) {
@@ -132,7 +132,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     Icons.Rounded.CloudDownload,
                     tr("Скачиваю… {0}%", (downloadProgress * 100).toInt()),
                     tr("Файл проверяется по SHA-256 после загрузки"),
-                    onClick = {}
+                    onClick = {},
+                    interactive = false
                 )
             } else if (!installed) {
                 ActionItem(
@@ -212,7 +213,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     Icons.Rounded.Key,
                     tr("Нужен ключ ИИ"),
                     tr("Добавьте ключ OpenAI или Groq в настройках ИИ — без ключа останется чистка на телефоне"),
-                    onClick = {}
+                    onClick = {},
+                    interactive = false
                 )
             }
         }
@@ -239,7 +241,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 Icons.Rounded.Info,
                 tr("Перевод требует ИИ"),
                 tr("Без ключа ИИ текст останется без перевода — чистка на телефоне продолжит работать"),
-                onClick = {}
+                onClick = {},
+                    interactive = false
             )
         }
     }
@@ -259,7 +262,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
             ) { id -> save(cfg.copy(sherpaModelId = id)) }
 
             if (!memory.enough) {
-                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {})
+                ActionItem(Icons.Rounded.Memory, tr("Недостаточно памяти"), memory.reason, onClick = {}, interactive = false)
             }
 
             when {
@@ -267,7 +270,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     Icons.Rounded.CloudDownload,
                     tr("Скачиваю… {0}%", (downloadProgress * 100).toInt()),
                     tr("После загрузки архив распаковывается в память приложения"),
-                    onClick = {}
+                    onClick = {},
+                    interactive = false
                 )
                 !installed -> ActionItem(
                     Icons.Rounded.CloudDownload,
@@ -337,7 +341,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                     Icons.Rounded.Delete,
                     tr("Ключ не задан"),
                     tr("Добавьте ключ OpenAI или Groq в настройках ИИ — облако включится само"),
-                    onClick = {}
+                    onClick = {},
+                    interactive = false
                 )
             }
             ActionItem(
@@ -350,7 +355,8 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 Icons.Rounded.Translate,
                 tr("Модель распознавания"),
                 cfg.cloudModel,
-                onClick = {}
+                onClick = {},
+                    interactive = false
             )
         }
     }
@@ -422,13 +428,15 @@ private fun VoicePrivacySection() {
             Icons.Rounded.PrivacyTip,
             tr("Звук не покидает телефон"),
             tr("В режиме «На телефоне» запись обрабатывается whisper.cpp на устройстве. В облако звук уходит только если вы сами выбрали «Облако»"),
-            onClick = {}
+            onClick = {},
+                    interactive = false
         )
         ActionItem(
             Icons.Rounded.PrivacyTip,
             tr("Записи не сохраняются"),
             tr("Аудио живёт в памяти до конца расшифровки и никогда не пишется в файлы. В истории хранится только текст"),
-            onClick = {}
+            onClick = {},
+                    interactive = false
         )
     }
 }
@@ -470,7 +478,33 @@ private fun VoiceDiagnosticsSection() {
             memoryRequiredMb = if (engine == VoiceEngineKind.SHERPA)
                 SherpaModelManager.requiredBytesFor(sherpaModel) / (1024 * 1024) else 0L,
             memoryAvailableMb = memInfo.availMem / (1024 * 1024),
-            micGranted = mic
+            micGranted = mic,
+            autoPick = if (engine == VoiceEngineKind.AUTO) {
+                val pick = EngineAutoSelect.choose(
+                    buildList {
+                        SherpaModelManager.CATALOG.forEach { m ->
+                            add(EngineAutoSelect.Candidate(
+                                VoiceEngineKind.SHERPA, m.id,
+                                SherpaModelManager.installed(context, m),
+                                SherpaMemory.check(context, m).enough,
+                                supportedAbi = SherpaNative.supportedAbi
+                            ))
+                        }
+                        WhisperModelManager.CATALOG.forEach { m ->
+                            add(EngineAutoSelect.Candidate(
+                                VoiceEngineKind.LOCAL, m.id,
+                                WhisperModelManager.installed(context, m.id),
+                                WhisperModelManager.memoryCheck(context, m).enough
+                            ))
+                        }
+                    }
+                )
+                when (pick?.engine) {
+                    VoiceEngineKind.SHERPA -> "sherpa-onnx · ${SherpaModelManager.byId(pick.modelId).title}"
+                    VoiceEngineKind.LOCAL -> "whisper.cpp · ${WhisperModelManager.byId(pick.modelId).title}"
+                    else -> null
+                }
+            } else null
         )
     )
 
@@ -487,6 +521,7 @@ private fun VoiceDiagnosticsSection() {
                 title = row.title,
                 subtitle = row.detail,
                 onClick = {},
+                    interactive = false,
                 interactive = false
             )
         }
@@ -495,6 +530,7 @@ private fun VoiceDiagnosticsSection() {
             VoiceDiagnostics.summary(diag),
             null,
             onClick = {},
+                    interactive = false,
             interactive = false
         )
     }

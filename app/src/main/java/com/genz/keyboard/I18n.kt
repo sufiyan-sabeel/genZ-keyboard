@@ -1665,4 +1665,14 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Язык распознавания" to "Recognition language",
     "МБ" to "MB",
     "Сначала сервис с ключом, потом LanguageTool" to "The keyed service first, then LanguageTool",
+    "Голос (VoiceFlow)" to "Voice (VoiceFlow)",
+    "Диктовка на телефоне, модели whisper, команды, история" to "On-device dictation, whisper models, commands, history",
+    "Как в системе" to "Same as system",
+    // VoiceFlow 2.0: диагностика Auto
+    "Авто · движок не выбран" to "Auto · no engine selected",
+    "Готовый движок найден" to "A ready engine was found",
+    "Ни одна установленная модель не подходит" to "No installed model fits",
+    "Скачайте модель: без неё диктовка не начнётся" to "Download a model: dictation cannot start without one",
+    "Установленные модели совместимы с языком и памятью" to "The installed models match the language and available memory",
+    "Этот движок выберется при нажатии на микрофон" to "This engine will be used when you tap the microphone",
 )

@@ -64,13 +64,16 @@ jobs:
       # debug-ключом и обновление поверх предыдущего падает с INSTALL_FAILED_UPDATE_INCOMPATIBLE.
       # Секреты не выводятся в лог; файл живёт только в $RUNNER_TEMP.
       - name: Prepare the persistent test signing key
-        if: ${{ secrets.GENZ_TEST_KEYSTORE_B64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.GENZ_TEST_KEYSTORE_B64 }}
           STORE_PASSWORD: ${{ secrets.GENZ_TEST_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.GENZ_TEST_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.GENZ_TEST_KEY_PASSWORD }}
         run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No GENZ_TEST_KEYSTORE_B64 secret — this build gets a throwaway debug key"
+            exit 0
+          fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/genz-test.jks"
           test -s "$RUNNER_TEMP/genz-test.jks"
           {

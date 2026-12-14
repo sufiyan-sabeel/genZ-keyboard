@@ -1,77 +1,115 @@
-# GenZ VoiceFlow — device checklist (Vivo Y31 5G, Android 16, arm64)
+# GenZ VoiceFlow — device test plan (Vivo Y31 5G, Android 16, ARM64)
 
-Short pass over both STT engines. Tick each line, note the phone's free RAM where asked.
+Build under test: `GenZ-Keyboard-1.1.0-beta.1-arm64-v8a.apk`, versionCode 13,
+`1.1.0-beta.1-debug`, CI run 49330031016, commit `6952460`.
 
-**Nothing below has been run on hardware yet.** The build passes 684 unit tests and CI builds all
-ABIs, but no engine has transcribed real speech on a device.
+**Nothing in this file has been executed on hardware.** It is the plan, not a result.
 
-## 0. Install
+## 0. Install — read this first
 
-- [ ] Download `GenZ-Keyboard-1.1.0-beta.1-arm64-v8a.apk` from the CI run's `genz-keyboard-abi-apks`
-      artifact
-- [ ] Install it (it is `com.genz.keyboard.debug`, so it sits beside your normal keyboard)
-- [ ] Open the app once
+- [ ] **Uninstall the previous beta** (`com.genz.keyboard.debug`). Every CI run creates a fresh debug
+      keystore, so this APK is signed with a different key (`6632c0a1…`) than the one you installed
+      (`a7b4b674…`). Installing over it fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+- [ ] Install the arm64 APK, open the app once.
 
-## 1. Microphone
+Record for the report: phone model, Android build, free storage, free RAM at start.
 
-- [ ] Settings → **Голос (VoiceFlow)** → tap the microphone row → allow
-- [ ] The row now says "Микрофон разрешён"
+## 1. Baseline — nothing must be broken
 
-## 2. sherpa-onnx — Moonshine Tiny (30 MB)
+Do this **before** touching VoiceFlow, so a regression is unambiguous.
 
-- [ ] Engine → **sherpa-onnx**; Model → **Moonshine Tiny** → **Скачать**
-- [ ] Progress reaches 100%, the row changes to "Модель скачана"
-- [ ] In a text field, tap the keyboard mic → speak one English sentence → **Готово**
-- [ ] A transcript appears; edit one word; tap **Вставить**
-- [ ] The edited text lands at the cursor
+- [ ] Enable GenZ Keyboard, switch to it in a text field
+- [ ] Type in English, then switch to Hindi, then Russian — layouts change, text appears
+- [ ] Long-press for symbols, open the emoji panel, open the clipboard panel
+- [ ] Change a theme; reopen the keyboard — the theme sticks
+- [ ] Open Settings → Community, and Settings → Themes — both load
+- [ ] Settings → Backup → export, then import
+- [ ] Settings → About shows versionCode 13 / 1.1.0-beta.1
 
-## 3. whisper.cpp — Tiny (32 MB)
+Any failure here stops the VoiceFlow test: note it and send it back.
 
-- [ ] Engine → **whisper.cpp**; Model → **Tiny** → download
-- [ ] Repeat the dictation above
-- [ ] Record for the report: which engine was faster, which was more accurate
+## 2. VoiceFlow basics
 
-## 4. sherpa-onnx — Parakeet 110M (99 MB)
+- [ ] Settings → **Voice (VoiceFlow)** — **every label is English.** No Russian anywhere on this
+      page, including Diagnostics
+- [ ] Toggle GenZ VoiceFlow off, then on
+- [ ] Tap the microphone row → allow → the row reads "Microphone allowed"
 
-- [ ] Engine → sherpa-onnx; Model → **Parakeet 110M** → download
-- [ ] Dictate again; note free RAM before and after (Settings → About phone → RAM)
+## 3. Engine A — whisper.cpp (Tiny, 32 MB)
 
-## 5. Editing, insertion, cursor
+- [ ] Engine → **whisper.cpp**, Model → **Tiny** → Download. Progress runs to 100%
+- [ ] Diagnostics now reads: "whisper.cpp is loaded", "Model «Tiny» is in place", "Memory is
+      sufficient", and "Ready to dictate"
+- [ ] Turn on airplane mode
+- [ ] In a text field, tap the keyboard mic → speak one clear English sentence → stop
+- [ ] A transcript appears; edit one word; tap Insert
+- [ ] **The edited text lands at the cursor**, not at the end
 
-- [ ] Put the cursor mid-sentence, dictate, insert — text lands at the cursor, not the end
+Record: seconds of audio, seconds to transcribe, word accuracy.
+
+## 4. Engine B — sherpa-onnx (Moonshine Tiny, 30 MB)
+
+- [ ] Engine → **sherpa-onnx**, Model → **Moonshine Tiny** → Download
+- [ ] Diagnostics switches to sherpa rows — and **mentions whisper nowhere**
+- [ ] Still in airplane mode, dictate the same sentence
+- [ ] Compare accuracy and speed with whisper Tiny
+
+## 5. sherpa-onnx — Parakeet 110M (99 MB)
+
+- [ ] Download Parakeet, dictate again
+- [ ] Note free RAM before and after (Settings → About phone)
+
+## 6. Insertion, cursor, duplicates
+
+- [ ] Place the cursor mid-sentence, dictate, insert — text lands at the cursor
 - [ ] Dictate twice in a row — no duplicated text
-- [ ] Try in WhatsApp and in a browser field
+- [ ] Try in WhatsApp, in Chrome's address bar, and in a Notes field
+- [ ] In a **password field** — dictation must refuse (privacy rule), not insert
 
-## 6. Cancellation
+## 7. Cancellation and recovery
 
-- [ ] Start recording, tap **Отмена** — returns to idle at once
-- [ ] Record ~20 s, tap **Готово**, then cancel during "Распознаю…" — nothing is inserted
-- [ ] Dictate again after cancelling — still works
+- [ ] Start recording, tap Cancel — returns to idle immediately
+- [ ] Record ~20 s, stop, then cancel during "Transcribing…" — nothing is inserted
+- [ ] Dictate again afterwards — still works
+- [ ] Press Home mid-recording, return — no crash, keyboard still works
 
-## 7. Engine switching
+## 8. Engine switching and Auto
 
-- [ ] Switch sherpa → whisper → **Авто** between dictations
-- [ ] With both models installed, **Авто** picks sherpa (it is first in the order)
-- [ ] Delete the sherpa model, set **Авто** again — it falls back to whisper and the panel says so
-- [ ] With no model installed at all, **Авто** shows "Ни одна модель не скачана"
+- [ ] Switch whisper → sherpa → Auto between dictations
+- [ ] With both models installed, Auto picks sherpa (first in order)
+- [ ] Delete the sherpa model, set Auto — falls back to whisper, and the panel says why
+- [ ] Delete both models, set Auto — panel says "No model is downloaded"
 
-## 8. Model deletion and redownload
+## 9. Text enhancement (new)
 
-- [ ] Delete Moonshine Tiny, download it again — succeeds
-- [ ] Interrupt a download (airplane mode mid-download) — an error appears, and the model is **not**
+- [ ] Mode → **Original** — the transcript is inserted exactly as recognised
+- [ ] Mode → **On-device clean-up** — filler and doubled words removed, punctuation fixed.
+      This runs with **no AI key** and **no network**
+- [ ] Mode → **AI: grammar** with a key configured — text comes back corrected
+- [ ] Try each tone: Neutral, Casual, Formal, Professional, Friendly, Concise — the wording changes
+- [ ] Translation → **Hindi**, dictate English → the translation appears **next to** the original;
+      the original is still there and editable
+- [ ] Turn airplane mode on with AI mode selected — you get the on-device clean-up plus a note that
+      AI did not answer. **The text is never lost and never blank**
+
+## 10. Model deletion and redownload
+
+- [ ] Delete Moonshine Tiny, download again — succeeds
+- [ ] Start a download, enable airplane mode mid-way — an error appears, and the model is **not**
       shown as installed
 - [ ] Restore the connection, download again — succeeds
 
-## 9. Integrity
+## 11. Performance
 
-- [ ] In `docs/SHERPA-MODEL-MANIFEST.md` note the SHA-256 of Moonshine Tiny
-- [ ] (Optional, with adb) corrupt the downloaded archive before extraction and confirm the app
-      refuses it with "Архив модели не совпал по SHA-256"
+- [ ] Time from tapping the mic to the first visible change (should feel instant)
+- [ ] Time from stop to transcript, per engine and model
+- [ ] Type continuously for a minute while a transcription runs — no lag, no dropped keys
+- [ ] Watch battery in Settings → Battery for 10 minutes of dictation
 
-## 10. Report back
+## 12. Send back
 
-For each failure: the step number, what happened, and a screenshot. Also useful:
+For each failure: step number, what happened, screenshot, and
+`adb logcat -s AndroidRuntime:E GenZWhisper:*` output if it crashed.
 
-- Free RAM at the start of each model test
-- Seconds of audio vs seconds to transcribe, per engine
-- `adb logcat -s GenZWhisper:* AndroidRuntime:E` output around a crash
+Also: free RAM per model, seconds audio vs seconds to transcribe per engine, and which engine was
+more accurate for you.

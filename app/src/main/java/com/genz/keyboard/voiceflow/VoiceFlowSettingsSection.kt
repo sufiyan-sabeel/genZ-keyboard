@@ -119,7 +119,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 Icons.Rounded.CloudDownload,
                 tr("Модель распознавания"),
                 tr("Больше модель — точнее и медленнее. Скачивается один раз"),
-                WhisperModelManager.CATALOG.map { it.id to "${it.title} · ${it.sizeMb} ${tr('МБ')}" },
+                WhisperModelManager.CATALOG.map { it.id to "${it.title} · ${it.sizeMb} ${tr("МБ")}" },
                 cfg.modelId
             ) { id -> save(cfg.copy(modelId = id)) }
 
@@ -254,7 +254,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 Icons.Rounded.CloudDownload,
                 tr("Модель sherpa-onnx"),
                 tr("Движок Phone Whisper. Только проверенные модели: их формат подтверждён"),
-                SherpaModelManager.CATALOG.map { it.id to "${it.title} · ${it.downloadMb} ${tr('МБ')} · ${it.languages}" },
+                SherpaModelManager.CATALOG.map { it.id to "${it.title} · ${it.downloadMb} ${tr("МБ")} · ${it.languages}" },
                 cfg.sherpaModelId
             ) { id -> save(cfg.copy(sherpaModelId = id)) }
 
@@ -272,7 +272,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 !installed -> ActionItem(
                     Icons.Rounded.CloudDownload,
                     tr("Скачать модель «{0}»", model.title),
-                    "${model.hint} · ${model.downloadMb} ${tr('МБ')}",
+                    "${model.hint} · ${model.downloadMb} ${tr("МБ")}",
                     onClick = {
                         val storage = SherpaModelManager.storageCheck(context, model)
                         if (storage != null) {

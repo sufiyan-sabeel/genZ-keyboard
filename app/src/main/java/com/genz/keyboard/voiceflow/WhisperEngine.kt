@@ -64,7 +64,10 @@ class WhisperEngine(private val context: Context, private val modelId: String) :
             runCatching { WhisperNative.free(handle) }
             handle = 0L
         }
-        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+        // Половина ядер — потолок 4: на телефоне остальные ядра слабые, и лишние потоки только
+        // мешают друг другу (распознавание выглядело зависшим именно из-за этого).
+        val cores = Runtime.getRuntime().availableProcessors()
+        val threads = (cores / 2).coerceIn(2, 4)
         // нативный код может не получить память: это не повод ронять клавиатуру
         val created = try {
             WhisperNative.init(file.absolutePath, threads)

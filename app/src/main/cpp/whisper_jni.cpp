@@ -5,11 +5,13 @@
 #include <android/log.h>
 #include <string>
 #include <vector>
+#include <chrono>
 
 #include "whisper.h"
 
 #define LOG_TAG "GenZWhisper"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
 namespace {
 
@@ -38,7 +40,12 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_init(JNIEnv *env, jobject /*thiz*
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;  // на телефоне CPU надёжнее и предсказуемее по памяти
 
+    LOGI("whisper_init: loading model, threads=%d", threads);
+    const auto ti = std::chrono::steady_clock::now();
     whisper_context *ctx = whisper_init_from_file_with_params(cpath, cparams);
+    const auto initMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - ti).count();
+    LOGI("whisper_init: %s in %lld ms", ctx == nullptr ? "failed" : "ok", static_cast<long long>(initMs));
     env->ReleaseStringUTFChars(path, cpath);
     if (ctx == nullptr) {
         LOGE("не удалось загрузить модель");
@@ -86,12 +93,25 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
     params.language = lang.c_str();
     params.no_context = true;
     params.single_segment = false;
+    // По умолчанию whisper перебирает несколько вариантов декодирования и при неудаче повторяет
+    // проход с растущей температурой. На телефоне это умножает время в разы — со стороны выглядит
+    // как зависание. Фиксируем один проход и отключаем температурные повторы.
+    params.best_of = 1;
+    params.temperature_inc = 0.0f;
+    params.no_timestamps = true;
+    params.suppress_blank = true;
+    params.suppress_nst = true;
     // отмена: пользователь нажал «Отмена» — распознавание останавливается на ближайшей проверке
     params.abort_callback = abort_callback;
     params.abort_callback_user_data = engine;
 
-    if (whisper_full(engine->ctx, params, samples.data(), static_cast<int>(n)) != 0) {
-        LOGE("whisper_full вернул ошибку");
+    LOGI("whisper_full: start, samples=%d, threads=%d, lang=%s", static_cast<int>(n), engine->threads, lang.c_str());
+    const auto t0 = std::chrono::steady_clock::now();
+    const int rc = whisper_full(engine->ctx, params, samples.data(), static_cast<int>(n));
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    if (rc != 0) {
+        LOGE("whisper_full: rc=%d after %lld ms", rc, static_cast<long long>(ms));
         return env->NewStringUTF("");
     }
 
@@ -103,6 +123,8 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
         if (!out.empty()) out += " ";
         out += text;
     }
+    LOGI("whisper_full: done in %lld ms, segments=%d, chars=%zu",
+         static_cast<long long>(ms), segments, out.size());
     return env->NewStringUTF(out.c_str());
 }
 

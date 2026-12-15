@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenZ Keyboard — Material 3 Expressive Android IME</title>
+
+    <!-- Стили собраны заранее из Tailwind CLI: без CDN и без runtime-компиляции -->
+    <link rel="stylesheet" href="assets/site.css">
+
+    <!-- Three.js r128, версия закреплена и лежит рядом: без внешнего CDN -->
+    <script defer src="vendor/three.min.js"></script>
+
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <meta name="description" content="GenZ Keyboard — a Material 3 Expressive Android keyboard with themes, emoji, clipboard, AI text tools and offline voice input. Open source, built from the sufiyan-sabeel/genZ-keyboard repository.">
+    <meta name="theme-color" content="#050507">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="GenZ Keyboard — Material 3 Expressive Android IME">
+    <meta property="og:description" content="Open-source Android keyboard: themes, emoji, clipboard, AI text tools and offline voice input.">
+    <meta property="og:url" content="https://sufiyan-sabeel.github.io/genZ-keyboard/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="assets/site.webmanifest">
+</head>
+<body class="antialiased selection:bg-violet-500/40 selection:text-white pb-28">
+
+    <!-- =========================================================
+         CUSTOM TOAST NOTIFICATION (Replaces alert() completely)
+         ========================================================= -->
+    <div id="toastContainer" class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-[90vw]"></div>
+
+    <!-- =========================================================
+         TOP MINI STATUS STRIP (Live GitHub Sync Indicator)
+         ========================================================= -->
+    <header class="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+        <div class="flex items-center gap-2.5">
+            <span class="relative flex h-2.5 w-2.5">
+                <span id="livePulsePing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span id="livePulseDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+            </span>
+            <span class="font-medium text-zinc-200">Live Repo Monitor:</span>
+            <a href="https://github.com/sufiyan-sabeel/genZ-keyboard" target="_blank" rel="noopener noreferrer"
+               class="font-mono text-violet-300 hover:text-violet-200 underline decoration-violet-500/40 underline-offset-4">
+                sufiyan-sabeel/genZ-keyboard
+            </a>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="topSyncStatus" class="font-mono text-[11px] text-zinc-400">Connecting to GitHub API...</span>
+            <button id="refreshAllBtn" type="button"
+                    class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 font-medium transition flex items-center gap-1.5 cursor-pointer">
+                <svg id="refreshSpinner" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Sync Now
+            </button>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         SECTION 1: HERO PASTEL 3D CARD (Matches 0:00 of reference)
+         ========================================================= -->
+    <section id="hero" class="w-full max-w-7xl mx-auto px-3 sm:px-6 pt-2 pb-10">
+        <div class="relative hero-pastel-gradient rounded-[2.25rem] sm:rounded-[3rem] overflow-hidden pt-12 sm:pt-16 px-4 sm:px-10 pb-0 shadow-2xl border border-white/30">
+
+            <!-- Interactive 3D Floating Orbs & Keycaps Three.js Background Canvas -->
+            <div id="heroThreeContainer" class="three-canvas-container absolute inset-0 pointer-events-none opacity-85"></div>
+
+            <!-- Hero Copy & CTA Pills -->
+            <div class="relative z-10 max-w-3xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/55 backdrop-blur-md border border-white/70 text-slate-800 text-xs font-semibold mb-5 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+                    <span id="heroVersionBadge">Checking latest release...</span>
+                    <span class="text-slate-400">·</span>
+                    <span>Material 3 Expressive</span>
+                </div>
+
+                <h1 class="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-slate-950 leading-[1.04]">
+                    Type in GenZ today
+                </h1>
+
+                <p class="mt-4 text-sm sm:text-base font-medium text-slate-700 max-w-xl mx-auto">
+                    Privacy-first Android Keyboard built with Kotlin &amp; Jetpack Compose. Zero tracking, 138 layouts, 10 Anime themes — 100% open-source.
+                </p>
+
+                <!-- Action Pills (Matches App Store / Google Play Pills in Reference) -->
+                <div class="mt-7 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                    <button type="button" onclick="openInstallerModal()"
+                            class="group px-6 py-3.5 rounded-full bg-slate-950 hover:bg-slate-900 text-white font-semibold text-sm sm:text-base shadow-xl shadow-slate-900/20 flex items-center gap-2.5 transition-all hover:scale-[1.03] active:scale-[0.98] cursor-pointer">
+                        <!-- Android Robot Icon -->
+                        <svg class="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.122 8.98a12.13 12.13 0 0 0-10.244 0L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                        </svg>
+                        <span>Android App Installer</span>
+                        <span id="heroApkPillTag" class="ml-1 px-2 py-0.5 text-[11px] font-mono rounded-full bg-emerald-400/20 text-emerald-300">APK</span>
+                    </button>
+
+                    <a href="https://github.com/sufiyan-sabeel/genZ-keyboard" target="_blank" rel="noopener noreferrer"
+                       class="px-6 py-3.5 rounded-full bg-white/55 hover:bg-white/80 backdrop-blur-md border border-slate-900/15 text-slate-900 font-semibold text-sm sm:text-base flex items-center gap-2.5 transition-all hover:scale-[1.03] active:scale-[0.98]">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                        </svg>
+                        <span>View GitHub</span>
+                        <span id="heroStarBadge" class="px-2 py-0.5 text-xs font-mono rounded-full bg-slate-900/10 text-slate-800">★ --</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Hero 3D Multi-Device Showcase Composition (Matches Watch + 2 Phones + Widget in 0:00) -->
+            <div class="relative z-10 mt-10 sm:mt-12 flex flex-col lg:flex-row items-end justify-center gap-5 sm:gap-7 pb-0">
+
+                <!-- Left Floating Mini Widget (Like Watch Tile in 0:00) -->
+                <div class="hidden md:flex flex-col justify-between w-44 h-44 rounded-[2rem] bg-slate-950/90 text-white p-4 shadow-2xl border border-white/15 mb-14 animate-float">
+                    <div class="flex items-center justify-between text-[11px] text-zinc-400">
+                        <span class="font-semibold text-emerald-400">REPO HEALTH</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    </div>
+                    <div class="my-auto">
+                        <div id="heroWidgetHealthScore" class="text-4xl font-black tracking-tight text-white">--%</div>
+                        <div id="heroWidgetBranch" class="text-[11px] font-mono text-violet-300 mt-0.5">branch: main</div>
+                    </div>
+                    <div class="px-2.5 py-1 rounded-xl bg-violet-600/30 border border-violet-400/30 text-[11px] font-semibold text-center text-violet-200">
+                        MIT · Zero Telemetry
+                    </div>
+                </div>
+
+                <!-- Secondary Tilted Android Phone (Anime Themes Preview) -->
+                <div class="hidden sm:block w-[235px] md:w-[255px] h-[330px] md:h-[360px] rounded-t-[2.4rem] bg-obsidian border-x-[6px] border-t-[6px] border-slate-900 p-3.5 shadow-2xl -mb-1 transform -rotate-2 hover:rotate-0 transition-transform duration-500">
+                    <div class="w-16 h-4 rounded-full bg-black mx-auto mb-3 border border-white/10"></div>
+                    <div class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2 px-1">Anime Theme Gallery</div>
+
+                    <!-- Mini Anime Theme Card 1 -->
+                    <div class="rounded-2xl p-3 mb-2.5 bg-gradient-to-br from-violet-950 via-purple-900 to-slate-950 border border-violet-500/30 relative overflow-hidden">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-xs font-bold text-white">Violet Storm</div>
+                                <div class="text-[10px] text-violet-200/80">Near-black keys · Purple glow</div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-violet-500 text-[10px] font-bold text-white">Active</span>
+                        </div>
+                        <div class="mt-2.5 grid grid-cols-6 gap-1">
+                            <span class="h-3 rounded bg-black/50 border border-violet-400/30"></span>
+                            <span class="h-3 rounded bg-black/50 border border-violet-400/30"></span>
+                            <span class="h-3 rounded bg-black/50 border border-violet-400/30"></span>
+                            <span class="h-3 rounded bg-black/50 border border-violet-400/30"></span>
+                            <span class="h-3 rounded bg-black/50 border border-violet-400/30"></span>
+                            <span class="h-3 rounded bg-violet-500"></span>
+                        </div>
+                    </div>
+
+                    <!-- Mini Anime Theme Card 2 -->
+                    <div class="rounded-2xl p-3 mb-2.5 bg-gradient-to-br from-rose-950 via-red-900 to-zinc-950 border border-rose-500/30">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-xs font-bold text-white">Crimson Split</div>
+                                <div class="text-[10px] text-rose-200/80">Dark keys · Hard crimson</div>
+                            </div>
+                            <span class="text-[10px] text-rose-300 font-semibold">Preview</span>
+                        </div>
+                    </div>
+
+                    <!-- Mini Anime Theme Card 3 -->
+                    <div class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 via-orange-100 to-stone-200 border border-amber-300/60">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-xs font-bold text-stone-900">Ink Demon</div>
+                                <div class="text-[10px] text-stone-600">Washi paper · Ink accent</div>
+                            </div>
+                            <span class="text-[10px] text-amber-800 font-semibold">WCAG 13:1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Primary Center Android Phone (Material 3 Expressive Preview) -->
+                <div class="w-full max-w-[300px] sm:w-[295px] h-[370px] sm:h-[405px] rounded-t-[2.6rem] bg-obsidian border-x-[7px] border-t-[7px] border-slate-900 p-4 shadow-2xl mx-auto lg:mx-0 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between text-[10px] text-zinc-400 px-1 mb-2">
+                            <span class="font-semibold">9:41</span>
+                            <div class="w-16 h-4 rounded-full bg-zinc-900 border border-white/10"></div>
+                            <span>5G · 100%</span>
+                        </div>
+
+                        <!-- Glowing App Ring Header inside phone (nod to reference 0:00 center phone) -->
+                        <div class="rounded-2xl bg-gradient-to-b from-zinc-900 to-black border border-white/10 p-3 text-center mb-3">
+                            <div class="w-14 h-14 mx-auto rounded-full bg-gradient-to-tr from-violet-600 via-indigo-400 to-cyan-300 p-[2px] mb-2">
+                                <div class="w-full h-full rounded-full bg-zinc-950 flex items-center justify-center">
+                                    <span class="text-sm font-black text-white tracking-tight">gZ</span>
+                                </div>
+                            </div>
+                            <div class="text-xs font-bold text-white">GenZ Keyboard IME</div>
+                            <div class="text-[10px] text-zinc-400 mt-0.5">Privacy-first · No keystroke logging</div>
+                            <div class="mt-2 flex items-center justify-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-full bg-lime-300 text-slate-950 text-[9px] font-bold">138 Layouts</span>
+                                <span class="px-2 py-0.5 rounded-full bg-violet-400 text-slate-950 text-[9px] font-bold">M3 Expressive</span>
+                                <span class="px-2 py-0.5 rounded-full bg-cyan-300 text-slate-950 text-[9px] font-bold">Glide</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mini Keyboard Visual inside Hero Phone -->
+                    <div class="rounded-2xl bg-zinc-900/95 border border-white/10 p-2 space-y-1.5">
+                        <div class="flex items-center justify-between px-1 text-[10px] text-violet-300 font-medium">
+                            <span class="px-2 py-0.5 rounded-full bg-violet-500/20">vibes ✨</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/5 text-zinc-300">fire 🔥</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/5 text-zinc-300">lol 😂</span>
+                        </div>
+                        <div class="grid grid-cols-10 gap-1 text-[10px] font-semibold text-white text-center">
+                            <div class="py-1.5 rounded-lg bg-zinc-800">Q</div><div class="py-1.5 rounded-lg bg-zinc-800">W</div><div class="py-1.5 rounded-lg bg-zinc-800">E</div><div class="py-1.5 rounded-lg bg-zinc-800">R</div><div class="py-1.5 rounded-lg bg-zinc-800">T</div><div class="py-1.5 rounded-lg bg-zinc-800">Y</div><div class="py-1.5 rounded-lg bg-zinc-800">U</div><div class="py-1.5 rounded-lg bg-zinc-800">I</div><div class="py-1.5 rounded-lg bg-zinc-800">O</div><div class="py-1.5 rounded-lg bg-zinc-800">P</div>
+                        </div>
+                        <div class="grid grid-cols-9 gap-1 px-2 text-[10px] font-semibold text-white text-center">
+                            <div class="py-1.5 rounded-lg bg-zinc-800">A</div><div class="py-1.5 rounded-lg bg-zinc-800">S</div><div class="py-1.5 rounded-lg bg-zinc-800">D</div><div class="py-1.5 rounded-lg bg-zinc-800">F</div><div class="py-1.5 rounded-lg bg-zinc-800">G</div><div class="py-1.5 rounded-lg bg-zinc-800">H</div><div class="py-1.5 rounded-lg bg-zinc-800">J</div><div class="py-1.5 rounded-lg bg-zinc-800">K</div><div class="py-1.5 rounded-lg bg-zinc-800">L</div>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1 text-[10px] font-semibold text-white text-center">
+                            <div class="col-span-2 py-1.5 rounded-xl bg-violet-500/30 text-violet-200">?123</div>
+                            <div class="col-span-7 py-1.5 rounded-xl bg-zinc-800 text-zinc-400">GenZ · English</div>
+                            <div class="col-span-3 py-1.5 rounded-xl bg-violet-500 text-white">↵</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Floating Stats Widget (Like Purple Bar Card in 0:00) -->
+                <div class="hidden md:flex flex-col justify-between w-44 h-44 rounded-[2rem] glass-card-light p-4 mb-16 animate-float-delayed text-slate-900">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">COMMITS</span>
+                        <span id="heroWidgetCommitCount" class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-mono font-bold">--</span>
+                    </div>
+                    <!-- Dynamic mini bar graph -->
+                    <div id="heroWidgetBars" class="flex items-end justify-between gap-1.5 h-16 px-1">
+                        <div class="w-full bg-violet-500/40 rounded-t-md h-[40%]"></div>
+                        <div class="w-full bg-violet-500/60 rounded-t-md h-[65%]"></div>
+                        <div class="w-full bg-violet-600 rounded-t-md h-[95%]"></div>
+                        <div class="w-full bg-violet-500/75 rounded-t-md h-[55%]"></div>
+                        <div class="w-full bg-violet-600 rounded-t-md h-[85%]"></div>
+                        <div class="w-full bg-indigo-500 rounded-t-md h-[70%]"></div>
+                    </div>
+                    <div id="heroWidgetUpdated" class="text-[10px] font-medium text-slate-600 truncate">Syncing repo...</div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 2: DARK RIPPLE 3D INTERACTIVE KEYBOARD SANDBOX
+         (Matches 0:01–0:04 concentric ripple phone focus)
+         ========================================================= -->
+    <section id="showcase" class="relative w-full max-w-7xl mx-auto px-4 sm:px-6 py-20 sm:py-28 overflow-hidden">
+        <!-- Concentric Ripple Rings -->
+        <div class="ripple-ring w-[300px] h-[300px] sm:w-[500px] sm:h-[500px]"></div>
+        <div class="ripple-ring w-[460px] h-[460px] sm:w-[700px] sm:h-[700px]"></div>
+        <div class="ripple-ring w-[620px] h-[620px] sm:w-[900px] sm:h-[900px]"></div>
+        <div class="ripple-ring w-[780px] h-[780px] sm:w-[1120px] sm:h-[1120px]"></div>
+
+        <div class="relative z-10 text-center max-w-2xl mx-auto mb-10 reveal-up">
+            <span class="inline-block px-3.5 py-1 rounded-full bg-violet-500/15 border border-violet-400/25 text-violet-300 text-xs font-semibold mb-4">
+                Interactive 3D Live Sandbox
+            </span>
+            <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+                Try the real GenZ vibe right in your browser
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-zinc-400">
+                Move your pointer to tilt the 3D device, switch between GenZ styles, and tap the keys — type <span class="font-mono text-violet-300">lol</span>, <span class="font-mono text-cyan-300">vibes</span>, or <span class="font-mono text-amber-300">fire</span> to trigger smart emoji chips.
+            </p>
+        </div>
+
+        <!-- Theme Switcher Pills for Interactive Phone -->
+        <div class="relative z-10 flex flex-wrap items-center justify-center gap-2 mb-8 reveal-up">
+            <button type="button" data-sandbox-theme="expressive" class="sandbox-theme-btn px-4 py-2 rounded-full text-xs font-bold bg-violet-500 text-white shadow-lg shadow-violet-500/30 transition cursor-pointer">
+                Material 3 Expressive
+            </button>
+            <button type="button" data-sandbox-theme="violetStorm" class="sandbox-theme-btn px-4 py-2 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-zinc-200 transition cursor-pointer">
+                Anime: Violet Storm
+            </button>
+            <button type="button" data-sandbox-theme="liquidGlass" class="sandbox-theme-btn px-4 py-2 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-zinc-200 transition cursor-pointer">
+                Liquid Glass
+            </button>
+            <button type="button" data-sandbox-theme="neon" class="sandbox-theme-btn px-4 py-2 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-zinc-200 transition cursor-pointer">
+                Neon Cyber
+            </button>
+            <button type="button" data-sandbox-theme="amoled" class="sandbox-theme-btn px-4 py-2 rounded-full text-xs font-bold bg-white/10 hover:bg-white/15 text-zinc-200 transition cursor-pointer">
+                Pure AMOLED
+            </button>
+        </div>
+
+        <!-- 3D Tiltable Interactive Phone Stage -->
+        <div id="phoneTiltStage" class="relative z-10 perspective-stage flex justify-center">
+            <div id="interactivePhone3D" class="phone-3d w-full max-w-[360px] rounded-[2.8rem] bg-[#0b0b10] border-[7px] border-[#1c1c26] p-4 flex flex-col justify-between min-h-[540px]">
+
+                <!-- Phone Status Bar & Dynamic Notch -->
+                <div>
+                    <div class="flex items-center justify-between text-[11px] text-zinc-400 px-2 mb-3">
+                        <span class="font-semibold text-white">9:41</span>
+                        <div class="w-24 h-5 rounded-full bg-black border border-white/10 flex items-center justify-end pr-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500/80"></span>
+                        </div>
+                        <span class="font-mono text-[10px]">IME ON</span>
+                    </div>
+
+                    <!-- Chat / Input Sandbox Area -->
+                    <div class="rounded-3xl bg-zinc-950/90 border border-white/10 p-4 mb-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-zinc-400">InputConnection Sandbox</span>
+                            <button id="clearSandboxBtn" type="button" class="text-[10px] font-semibold text-violet-400 hover:text-violet-300 cursor-pointer">Clear</button>
+                        </div>
+                        <div id="sandboxOutput" class="min-h-[68px] text-sm font-medium text-white break-words leading-relaxed">
+                            no cap this keyboard is pure vibes ✨<span class="inline-block w-0.5 h-4 bg-violet-400 align-middle ml-0.5 animate-pulse"></span>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-500 border-t border-white/5 pt-2">
+                            <span>0 bytes uploaded · Local only</span>
+                            <span id="sandboxCharCount" class="font-mono text-zinc-400">37 chars</span>
+                        </div>
+                    </div>
+
+                    <!-- Colorful Reference-Matched Feature Pills -->
+                    <div class="flex flex-wrap gap-1.5 justify-center mb-3">
+                        <span class="px-2.5 py-1 rounded-full bg-[#d9f99d] text-slate-950 text-[10px] font-extrabold">Kotlin + Compose</span>
+                        <span class="px-2.5 py-1 rounded-full bg-[#c4b5fd] text-slate-950 text-[10px] font-extrabold">Glide Typing</span>
+                        <span class="px-2.5 py-1 rounded-full bg-[#7dd3fc] text-slate-950 text-[10px] font-extrabold">4 Emoji Packs</span>
+                        <span class="px-2.5 py-1 rounded-full bg-[#fda4af] text-slate-950 text-[10px] font-extrabold">Rhino JS</span>
+                    </div>
+                </div>
+
+                <!-- LIVE INTERACTIVE KEYBOARD SURFACE -->
+                <div id="sandboxKeyboardSurface" class="rounded-3xl p-2.5 transition-all duration-300 bg-[#151521] border border-violet-500/25">
+                    <!-- Smart Emoji & Word Suggestion Bar -->
+                    <div id="suggestionBar" class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-1.5 border-b border-white/10">
+                        <button type="button" class="suggestion-chip shrink-0 px-2.5 py-1 rounded-full bg-violet-500/25 text-violet-200 text-[11px] font-semibold hover:bg-violet-500/40 cursor-pointer" data-insert="vibes ✨ ">vibes ✨</button>
+                        <button type="button" class="suggestion-chip shrink-0 px-2.5 py-1 rounded-full bg-white/10 text-zinc-200 text-[11px] font-semibold hover:bg-white/20 cursor-pointer" data-insert="fire 🔥 ">fire 🔥</button>
+                        <button type="button" class="suggestion-chip shrink-0 px-2.5 py-1 rounded-full bg-white/10 text-zinc-200 text-[11px] font-semibold hover:bg-white/20 cursor-pointer" data-insert="lol 😂 ">lol 😂</button>
+                        <button type="button" class="suggestion-chip shrink-0 px-2.5 py-1 rounded-full bg-white/10 text-zinc-200 text-[11px] font-semibold hover:bg-white/20 cursor-pointer" data-insert="goat 🐐 ">goat 🐐</button>
+                    </div>
+
+                    <!-- QWERTY Rows -->
+                    <div id="kbRowsContainer" class="space-y-1.5 text-xs font-semibold select-none">
+                        <!-- Dynamically populated & themed via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 3: SPLIT STACKED COLORFUL CARDS
+         (Matches 0:05–0:10 "Create unlimited Custom-Made" stack)
+         ========================================================= -->
+    <section id="themes" class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-12 reveal-up">
+        <div class="rounded-[2.5rem] bg-surface border border-white/10 p-6 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center overflow-hidden">
+
+            <!-- Left Column Copy & Toggle -->
+            <div class="lg:col-span-5 space-y-5">
+                <span class="text-xs font-mono uppercase tracking-widest text-violet-400">Custom Skin Engine</span>
+                <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.08]">
+                    Create unlimited Custom-Made themes
+                </h2>
+                <p class="text-sm sm:text-base text-zinc-400 leading-relaxed">
+                    Choose from 9 ready-made UI styles or explore 10 curated Anime themes with dominant colours automatically sampled and verified for WCAG contrast (13:1+ text readability).
+                </p>
+
+                <!-- Mode Switcher Buttons -->
+                <div class="inline-flex p-1.5 rounded-full bg-black/60 border border-white/10">
+                    <button id="tabAnimeThemes" type="button"
+                            class="px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-violet-500 text-white transition cursor-pointer">
+                        10 Anime Themes
+                    </button>
+                    <button id="tabCoreStyles" type="button"
+                            class="px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-zinc-400 hover:text-white transition cursor-pointer">
+                        9 Core Styles
+                    </button>
+                </div>
+
+                <!-- Live Selected Theme Info Card -->
+                <div id="selectedThemeDetail" class="rounded-2xl bg-black/50 border border-white/10 p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span id="detailThemeName" class="text-base font-bold text-white">Violet Storm</span>
+                        <span id="detailThemeContrast" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-mono">WCAG 13.4:1</span>
+                    </div>
+                    <p id="detailThemeDesc" class="text-xs text-zinc-400">Violet lightning in the dark · Near-black keys with luminous purple glow accent.</p>
+                    <div id="detailThemeSwatches" class="flex items-center gap-2 pt-1">
+                        <span class="w-6 h-6 rounded-full border border-white/20" style="background:#0d0b14"></span>
+                        <span class="w-6 h-6 rounded-full border border-white/20" style="background:#8b5cf6"></span>
+                        <span class="w-6 h-6 rounded-full border border-white/20" style="background:#e9d5ff"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column Colorful Stacked Pills (Exact Reference Aesthetic 0:07) -->
+            <div class="lg:col-span-7">
+                <div class="rounded-[2rem] bg-[#0a0a0e] border border-white/10 p-4 sm:p-5 max-h-[430px] overflow-y-auto space-y-3" id="colorfulCardStack">
+                    <!-- Populated dynamically via JS for 10 Anime Themes or 9 Core Styles -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 4: KINETIC FOCUS SECTION ("Define your vibe")
+         (Matches 0:11–0:17 black canvas with glowing gradient active line)
+         ========================================================= -->
+    <section class="w-full max-w-6xl mx-auto px-4 sm:px-6 py-24 text-center reveal-up">
+        <!-- Dynamic Floating Pill Badge above headlines -->
+        <div class="flex justify-center mb-8 h-12">
+            <div id="kineticBadge" class="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-zinc-900 border border-white/15 shadow-2xl transition-all duration-300">
+                <span id="kineticBadgeIcon" class="text-xl">🛡️</span>
+                <span id="kineticBadgeText" class="text-xs font-mono font-bold text-emerald-400">0 bytes uploaded</span>
+            </div>
+        </div>
+
+        <!-- Clickable / Auto-cycling Kinetic Headlines -->
+        <div id="kineticList" class="space-y-4 sm:space-y-5">
+            <button type="button" data-kinetic-idx="0" class="kinetic-item block mx-auto text-3xl sm:text-5xl md:text-6xl font-black tracking-tight transition-all duration-300 cursor-pointer text-gradient-kinetic scale-105">
+                Zero keystroke tracking
+            </button>
+            <button type="button" data-kinetic-idx="1" class="kinetic-item block mx-auto text-3xl sm:text-5xl md:text-6xl font-black tracking-tight transition-all duration-300 cursor-pointer text-zinc-700 hover:text-zinc-500">
+                138 global layouts
+            </button>
+            <button type="button" data-kinetic-idx="2" class="kinetic-item block mx-auto text-3xl sm:text-5xl md:text-6xl font-black tracking-tight transition-all duration-300 cursor-pointer text-zinc-700 hover:text-zinc-500">
+                F-Droid ready FOSS
+            </button>
+            <button type="button" data-kinetic-idx="3" class="kinetic-item block mx-auto text-3xl sm:text-5xl md:text-6xl font-black tracking-tight transition-all duration-300 cursor-pointer text-zinc-700 hover:text-zinc-500">
+                Rhino JS plugins
+            </button>
+        </div>
+
+        <p id="kineticSubtext" class="mt-8 text-sm sm:text-base text-zinc-400 max-w-xl mx-auto min-h-[48px] transition-opacity duration-300">
+            Keystrokes stay inside your keyboard process via Android InputConnection. No analytics, no ads, and android:allowBackup="false".
+        </p>
+    </section>
+
+    <!-- =========================================================
+         SECTION 5: LIGHT MODE CONTRAST CARD ("Choose your style")
+         (Matches 0:18–0:26 crisp white card with inline color pills)
+         ========================================================= -->
+    <section id="styles" class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-10 reveal-up">
+        <div class="rounded-[2.5rem] sm:rounded-[3rem] bg-white text-slate-950 p-6 sm:p-12 shadow-2xl">
+            <div class="mb-8">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">What is your preferred typing experience?</p>
+                <h2 class="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span>Choose your style</span>
+                    <span class="inline-block px-4 py-1 rounded-full bg-purple-200 text-purple-900 text-lg sm:text-2xl font-extrabold -rotate-2">Expressive</span>
+                    <span class="inline-block px-4 py-1 rounded-full bg-sky-200 text-sky-900 text-lg sm:text-2xl font-extrabold rotate-2">Private</span>
+                </h2>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <!-- Left Selector Icons & Description -->
+                <div class="lg:col-span-5 space-y-6">
+                    <!-- 4 Circular Mode Icons (Matches Reference 0:20) -->
+                    <div class="flex items-center gap-3">
+                        <button type="button" data-style-mode="0" class="style-mode-btn w-12 h-12 rounded-full bg-lime-300 text-slate-950 flex items-center justify-center text-xl shadow-md transition-transform hover:scale-110 cursor-pointer ring-4 ring-lime-200" aria-label="Material 3 Expressive">
+                            🎨
+                        </button>
+                        <button type="button" data-style-mode="1" class="style-mode-btn w-12 h-12 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xl transition-transform hover:scale-110 cursor-pointer" aria-label="Anime Artwork Engine">
+                            ⚡
+                        </button>
+                        <button type="button" data-style-mode="2" class="style-mode-btn w-12 h-12 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xl transition-transform hover:scale-110 cursor-pointer" aria-label="Privacy Shield">
+                            🔒
+                        </button>
+                        <button type="button" data-style-mode="3" class="style-mode-btn w-12 h-12 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xl transition-transform hover:scale-110 cursor-pointer" aria-label="Plugin Engine">
+                            🧩
+                        </button>
+                    </div>
+
+                    <div>
+                        <h3 id="lightStyleTitle" class="text-2xl sm:text-3xl font-black text-slate-950">Material 3 Expressive</h3>
+                        <p id="lightStyleDesc" class="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                            Adapts dynamically to your Android wallpaper colours with Material You, or rocks the signature GenZ brand violet. Tune keyboard height, corner radius, haptics, and key shadows down to the pixel.
+                        </p>
+                    </div>
+
+                    <div id="lightStyleBullets" class="flex flex-wrap gap-2">
+                        <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">Auto / Light / Dark / AMOLED</span>
+                        <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">One-Handed Mode</span>
+                        <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">Custom Photo Background</span>
+                    </div>
+                </div>
+
+                <!-- Right Dynamic Showcase Visual Card -->
+                <div class="lg:col-span-7">
+                    <div id="lightStyleVisual" class="rounded-[2rem] p-6 sm:p-8 min-h-[290px] sm:min-h-[330px] flex flex-col justify-between transition-all duration-500 bg-gradient-to-br from-indigo-950 via-violet-900 to-fuchsia-900 text-white shadow-xl relative overflow-hidden">
+                        <div class="flex items-center justify-between relative z-10">
+                            <span id="lightVisualTag" class="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold">9 Built-in Design Systems</span>
+                            <span class="font-mono text-xs text-white/70">Jetpack Compose</span>
+                        </div>
+                        <div id="lightVisualContent" class="relative z-10 my-6 grid grid-cols-3 gap-3">
+                            <div class="rounded-2xl bg-white/10 backdrop-blur-md p-3.5 border border-white/15">
+                                <div class="text-xs font-bold">Liquid Glass</div>
+                                <div class="text-[11px] text-white/70 mt-1">Blur &amp; dim sliders</div>
+                            </div>
+                            <div class="rounded-2xl bg-white/10 backdrop-blur-md p-3.5 border border-white/15">
+                                <div class="text-xs font-bold">Nothing OS</div>
+                                <div class="text-[11px] text-white/70 mt-1">Minimal dot matrix</div>
+                            </div>
+                            <div class="rounded-2xl bg-white/10 backdrop-blur-md p-3.5 border border-white/15">
+                                <div class="text-xs font-bold">Minecraft</div>
+                                <div class="text-[11px] text-white/70 mt-1">Blocky pixel vibe</div>
+                            </div>
+                        </div>
+                        <div class="relative z-10 flex items-center justify-between text-xs text-white/80 border-t border-white/15 pt-3">
+                            <span>Zero lag · Decoded on background thread</span>
+                            <button type="button" onclick="openInstallerModal()" class="font-bold underline underline-offset-4 hover:text-lime-300 cursor-pointer">Try on Android →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 6: LIVE GENZ-KEYBOARD REPO HEALTH MONITOR
+         (Matches 0:27–0:32 Circular Progress + 2-Col Bento Cards)
+         Strictly checks ONLY sufiyan-sabeel/genZ-keyboard!
+         ========================================================= -->
+    <section id="health" class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-16 space-y-6 reveal-up">
+
+        <!-- Top Circular Progress Card ("Track how you progressing" -> Live Repo Health) -->
+        <div class="rounded-[2.5rem] bg-surface border border-white/10 p-8 sm:p-12 text-center relative overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6 text-left">
+                <div>
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        LIVE GITHUB HEALTH CHECK
+                    </span>
+                    <h2 class="text-2xl sm:text-4xl font-black text-white mt-2">genZ-keyboard Repository Health</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="text-right">
+                        <div id="healthLatency" class="text-xs font-mono text-zinc-400">API latency: --ms</div>
+                        <div id="healthLastChecked" class="text-[11px] font-mono text-zinc-500">Waiting for sync...</div>
+                    </div>
+                    <button type="button" onclick="fetchLiveRepoHealth(true)"
+                            class="px-4 py-2.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition shadow-lg shadow-violet-600/25 cursor-pointer">
+                        Re-check Health
+                    </button>
+                </div>
+            </div>
+
+            <!-- Glowing Concentric SVG Health Ring (Exact Reference 0:28 Style) -->
+            <div class="relative w-64 h-64 sm:w-72 sm:h-72 mx-auto flex items-center justify-center my-4">
+                <svg class="w-full h-full" viewBox="0 0 240 240">
+                    <defs>
+                        <linearGradient id="healthRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#86efac" />
+                            <stop offset="45%" stop-color="#7dd3fc" />
+                            <stop offset="100%" stop-color="#c4b5fd" />
+                        </linearGradient>
+                    </defs>
+                    <!-- Background Track -->
+                    <circle cx="120" cy="120" r="102" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5" />
+                    <!-- Animated Health Ring -->
+                    <circle id="healthProgressCircle" class="health-ring-circle" cx="120" cy="120" r="102" fill="none"
+                            stroke="url(#healthRingGrad)" stroke-width="7" stroke-linecap="round"
+                            stroke-dasharray="640.88" stroke-dashoffset="640.88" />
+                </svg>
+
+                <!-- Center Ring Metrics -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center px-6">
+                    <div class="flex items-center gap-1.5 mb-2">
+                        <span class="w-2 h-2 rounded-full bg-zinc-600"></span>
+                        <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                        <span class="w-8 h-8 rounded-full bg-violet-500/20 border border-violet-400/50 flex items-center justify-center text-sm">⚡</span>
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        <span class="w-2 h-2 rounded-full bg-zinc-600"></span>
+                    </div>
+                    <div id="healthScoreBig" class="text-5xl sm:text-6xl font-black tracking-tight text-white">--%</div>
+                    <div id="healthStatusLabel" class="text-xs font-bold uppercase tracking-widest text-emerald-400 mt-1">Checking Vitals...</div>
+                    <div id="healthRepoVisibility" class="text-[11px] font-mono text-zinc-400 mt-1">sufiyan-sabeel/genZ-keyboard</div>
+                </div>
+            </div>
+
+            <!-- Live Diagnostic Health Pills -->
+            <div id="healthChecksRow" class="mt-6 flex flex-wrap items-center justify-center gap-2.5 text-xs">
+                <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-mono">License: Checking...</span>
+                <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-mono">Default Branch: ...</span>
+                <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-mono">Open Issues: ...</span>
+                <span class="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-zinc-300 font-mono">Repo Size: ...</span>
+            </div>
+        </div>
+
+        <!-- Two-Column Bento Cards (Matches 0:30–0:32 Side-by-Side Dark Cards) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Left Bento Card: Live Repository Vitals & Commit Pulse -->
+            <div class="rounded-[2.5rem] bg-surface border border-white/10 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-xl sm:text-2xl font-black text-white">Live GitHub Vitals</h3>
+                        <span id="repoLangPrimary" class="px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-mono font-bold">Kotlin</span>
+                    </div>
+
+                    <!-- 4 Real-Time Metric Counters -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+                        <div class="rounded-2xl bg-black/50 border border-white/5 p-3.5">
+                            <div class="text-[11px] text-zinc-400">Stars</div>
+                            <div id="metricStars" class="text-2xl font-black text-white mt-0.5">--</div>
+                        </div>
+                        <div class="rounded-2xl bg-black/50 border border-white/5 p-3.5">
+                            <div class="text-[11px] text-zinc-400">Forks</div>
+                            <div id="metricForks" class="text-2xl font-black text-white mt-0.5">--</div>
+                        </div>
+                        <div class="rounded-2xl bg-black/50 border border-white/5 p-3.5">
+                            <div class="text-[11px] text-zinc-400">Open Issues</div>
+                            <div id="metricIssues" class="text-2xl font-black text-emerald-400 mt-0.5">--</div>
+                        </div>
+                        <div class="rounded-2xl bg-black/50 border border-white/5 p-3.5">
+                            <div class="text-[11px] text-zinc-400">Tags / Rel.</div>
+                            <div id="metricTags" class="text-2xl font-black text-cyan-300 mt-0.5">--</div>
+                        </div>
+                    </div>
+
+                    <!-- Language Composition Bar (Live from /languages) -->
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+                            <span>Codebase Composition (Live)</span>
+                            <span id="langSummaryText" class="font-mono text-zinc-300">Loading...</span>
+                        </div>
+                        <div id="langBar" class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden flex"></div>
+                    </div>
+
+                    <!-- Recent Commits Stream (Live from /commits) -->
+                    <div>
+                        <div class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">Latest Commits on main</div>
+                        <div id="recentCommitsList" class="space-y-2.5">
+                            <div class="rounded-xl bg-black/40 border border-white/5 p-3 text-xs text-zinc-500 animate-pulse">
+                                Fetching latest commit history from GitHub...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Bento Card: 3D Health Core Orb + F-Droid Readiness (Matches 0:30 right card) -->
+            <div class="rounded-[2.5rem] bg-surface border border-white/10 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xl sm:text-2xl font-black text-white">3D Build &amp; F-Droid Core</h3>
+                        <span class="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-mono">Drag to rotate</span>
+                    </div>
+                    <p class="text-xs text-zinc-400">Interactive WebGL core representing reproducible Gradle builds (JDK 17 · SDK 35) &amp; zero proprietary binaries.</p>
+                </div>
+
+                <!-- Interactive Three.js 3D Orb Container -->
+                <div id="healthOrbThreeContainer" class="three-canvas-container w-full h-56 sm:h-64 my-2 cursor-grab active:cursor-grabbing rounded-2xl"></div>
+
+                <!-- F-Droid & Distribution Readiness Matrix -->
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="rounded-2xl bg-black/50 border border-white/5 p-3 flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">✓</span>
+                        <div>
+                            <div class="font-bold text-white">MIT Licence</div>
+                            <div class="text-[10px] text-zinc-400">100% Free Software</div>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-black/50 border border-white/5 p-3 flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">✓</span>
+                        <div>
+                            <div class="font-bold text-white">No ML Kit Blob</div>
+                            <div class="text-[10px] text-zinc-400">Proprietary removed</div>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-black/50 border border-white/5 p-3 flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-full bg-violet-500/20 text-violet-300 flex items-center justify-center font-bold">2</span>
+                        <div>
+                            <div class="font-bold text-white">Two Flavours</div>
+                            <div class="text-[10px] text-zinc-400">standard &amp; fdroid</div>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-black/50 border border-white/5 p-3 flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold">⚡</span>
+                        <div>
+                            <div class="font-bold text-white">Last Push</div>
+                            <div id="metricLastPush" class="text-[10px] font-mono text-zinc-400">Syncing...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 7: LIVE RELEASES & ROTATED PASTEL CARD DECK
+         (Matches 0:37–0:40 "What people are saying" rotated pastel cards)
+         ========================================================= -->
+    <section id="releases" class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-16 reveal-up">
+        <div id="channelSummary" class="flex flex-wrap gap-3 mb-6"></div>
+        <div class="text-center max-w-2xl mx-auto mb-12">
+            <span class="text-xs font-mono uppercase tracking-widest text-violet-400">Live GitHub Releases Feed</span>
+            <h2 class="text-3xl sm:text-5xl font-black text-white mt-2">
+                Always the newest release
+            </h2>
+            <p class="mt-3 text-sm sm:text-base text-zinc-400">
+                Automatically synced with <span class="font-mono text-zinc-200">sufiyan-sabeel/genZ-keyboard/releases</span>. Browse versions, inspect changelogs, and grab the newest signed Android APK.
+            </p>
+        </div>
+
+        <!-- Rotated Stacked Release Deck (Reference 0:38 Style) -->
+        <div class="relative max-w-2xl mx-auto flex items-center justify-center py-8 px-2">
+            <!-- Left Navigation Button -->
+            <button id="prevReleaseBtn" type="button" aria-label="Previous release"
+                    class="z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-white flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer shadow-xl mr-2 sm:mr-6">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+
+            <!-- Stacked Visual Backing Cards + Active Release Card -->
+            <div class="relative w-full max-w-md min-h-[340px]">
+                <!-- Background tilted card 2 (Yellow/Lime accent) -->
+                <div class="absolute inset-0 rounded-[2.2rem] bg-[#f4f758] transform rotate-6 scale-95 opacity-80 pointer-events-none"></div>
+                <!-- Background tilted card 1 (Purple/Violet accent) -->
+                <div class="absolute inset-0 rounded-[2.2rem] bg-[#7c5dfa] transform -rotate-6 scale-95 opacity-90 pointer-events-none"></div>
+
+                <!-- Foreground Active Release Card (Pastel Mint/Blue just like 0:39) -->
+                <div id="activeReleaseCard" class="deck-card relative z-20 rounded-[2.2rem] bg-[#9cf2df] text-slate-950 p-6 sm:p-8 shadow-2xl min-h-[340px] flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span id="relBadgeChannel" class="inline-block px-3 py-1 rounded-full bg-slate-950 text-white text-[11px] font-mono font-bold">
+                                    LATEST RELEASE
+                                </span>
+                                <h3 id="relTitle" class="text-2xl sm:text-3xl font-black tracking-tight mt-2">Loading release...</h3>
+                            </div>
+                            <span id="relCounter" class="text-xs font-mono font-bold text-slate-700 bg-white/50 px-2.5 py-1 rounded-full">1 / 1</span>
+                        </div>
+
+                        <div id="relMeta" class="mt-2 text-xs font-semibold text-slate-700 flex flex-wrap gap-2">
+                            <span>Tag: --</span>
+                            <span>·</span>
+                            <span>Published: --</span>
+                        </div>
+
+                        <p id="relNotes" class="mt-4 text-sm text-slate-800 leading-relaxed max-h-32 overflow-y-auto pr-1">
+                            Connecting live to GitHub Releases API for sufiyan-sabeel/genZ-keyboard...
+                        </p>
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-slate-950/10 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs font-mono text-slate-700">
+                            <span id="relApkSize">Checking APK...</span>
+                        </div>
+                        <a id="relDownloadLink" href="https://github.com/sufiyan-sabeel/genZ-keyboard/releases" target="_blank" rel="noopener noreferrer"
+                           class="px-5 py-2.5 rounded-full bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 transition">
+                            <span>Download APK</span>
+                            <span>↓</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Navigation Button -->
+            <button id="nextReleaseBtn" type="button" aria-label="Next release"
+                    class="z-30 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/15 text-white flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer shadow-xl ml-2 sm:ml-6">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Distribution Comparison Cards (Matches Reference 0:41 Three-Column Dark Pricing -> Two Open-Source Flavours + Source) -->
+        <div class="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Standard Release Flavour -->
+            <div class="rounded-[2rem] bg-surface border border-violet-500/40 p-7 flex flex-col justify-between shadow-xl shadow-violet-950/20 relative overflow-hidden">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-violet-300">Recommended</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-200 text-[11px] font-mono">standard</span>
+                    </div>
+                    <div class="text-4xl font-black text-white">Free <span class="text-sm font-medium text-zinc-400">/ MIT</span></div>
+                    <p class="text-xs text-zinc-400 mt-2">GitHub Releases APK with the full keyboard engine + all 10 Anime artwork themes bundled.</p>
+                    <ul class="mt-5 space-y-2.5 text-xs text-zinc-300">
+                        <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> All 138 layouts &amp; Glide typing</li>
+                        <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> 9 Styles + 10 Anime artwork themes</li>
+                        <li class="flex items-center gap-2"><span class="text-emerald-400">✓</span> Zero telemetry &amp; offline privacy</li>
+                    </ul>
+                </div>
+                <button type="button" onclick="openInstallerModal()"
+                        class="mt-7 w-full py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition cursor-pointer">
+                    Install Standard APK
+                </button>
+            </div>
+
+            <!-- F-Droid FOSS Flavour -->
+            <div class="rounded-[2rem] bg-surface border border-white/10 p-7 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">Pure FOSS</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 text-[11px] font-mono">fdroid</span>
+                    </div>
+                    <div class="text-4xl font-black text-white">$0 <span class="text-sm font-medium text-zinc-400">/ FOSS</span></div>
+                    <p class="text-xs text-zinc-400 mt-2">Identical keyboard built strictly from free software. Anime themes use sampled colour palettes with no external art.</p>
+                    <ul class="mt-5 space-y-2.5 text-xs text-zinc-300">
+                        <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> No proprietary dependencies</li>
+                        <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Reproducible JDK 17 / SDK 35</li>
+                        <li class="flex items-center gap-2"><span class="text-cyan-400">✓</span> F-Droid metadata draft ready</li>
+                    </ul>
+                </div>
+                <a href="https://github.com/sufiyan-sabeel/genZ-keyboard/tree/main/fdroid" target="_blank" rel="noopener noreferrer"
+                   class="mt-7 w-full py-3.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-sm font-bold text-center transition">
+                    View F-Droid Recipe
+                </a>
+            </div>
+
+            <!-- Build From Source -->
+            <div class="rounded-[2rem] bg-surface border border-white/10 p-7 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-lime-300">Developers</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-lime-500/15 text-lime-200 text-[11px] font-mono">git clone</span>
+                    </div>
+                    <div class="text-4xl font-black text-white">Open <span class="text-sm font-medium text-zinc-400">/ Repo</span></div>
+                    <p class="text-xs text-zinc-400 mt-2">Clone the repository, write Rhino JS plugins, add custom layouts, or inspect PRIVACY.md yourself.</p>
+                    <div class="mt-5 rounded-xl bg-black/70 border border-white/10 p-3 font-mono text-[11px] text-zinc-300 break-all">
+                        git clone https://github.com/sufiyan-sabeel/genZ-keyboard.git
+                    </div>
+                </div>
+                <button type="button" onclick="copyText('git clone https://github.com/sufiyan-sabeel/genZ-keyboard.git', 'Clone command copied!')"
+                        class="mt-7 w-full py-3.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-sm font-bold transition cursor-pointer">
+                    Copy Clone Command
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 8: FINAL PASTEL CTA BANNER & FOOTER (0:44–0:47)
+         ========================================================= -->
+    <section class="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-10 reveal-up">
+        <div class="cta-pastel-gradient rounded-[2.5rem] sm:rounded-[3rem] p-8 sm:p-14 text-slate-950 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center overflow-hidden shadow-2xl">
+            <div class="lg:col-span-7 space-y-5">
+                <h2 class="text-3xl sm:text-5xl font-black tracking-tight leading-[1.05]">
+                    Install GenZ Keyboard on your Android now
+                </h2>
+                <ul class="space-y-2 text-sm sm:text-base font-semibold text-slate-800">
+                    <li>✦ Direct APK download synced with latest GitHub Release</li>
+                    <li>✦ Fast, quiet, Material 3 Expressive Android IME</li>
+                    <li>✦ Created by Umaiz Sufiyan · Open-Source MIT Licence</li>
+                </ul>
+                <div class="pt-2 flex flex-wrap gap-3">
+                    <button type="button" onclick="openInstallerModal()"
+                            class="px-7 py-4 rounded-full bg-slate-950 hover:bg-slate-800 text-white font-bold text-sm sm:text-base flex items-center gap-2.5 shadow-xl transition hover:scale-[1.02] cursor-pointer">
+                        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.122 8.98a12.13 12.13 0 0 0-10.244 0L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                        </svg>
+                        <span>Launch Android Installer</span>
+                    </button>
+                    <a href="https://github.com/sufiyan-sabeel/genZ-keyboard/releases" target="_blank" rel="noopener noreferrer"
+                       class="px-6 py-4 rounded-full bg-white/60 hover:bg-white/85 text-slate-900 font-bold text-sm sm:text-base border border-slate-900/10 transition">
+                        All Releases →
+                    </a>
+                </div>
+            </div>
+
+            <!-- Decorative Mini Phone Stack -->
+            <div class="lg:col-span-5 flex justify-center lg:justify-end">
+                <div class="w-64 rounded-[2.2rem] bg-obsidian text-white p-5 border-4 border-slate-900 shadow-2xl transform rotate-2 hover:rotate-0 transition-transform duration-500">
+                    <div class="flex items-center justify-between text-[11px] text-zinc-400 mb-3">
+                        <span class="font-bold text-emerald-400">APK READY</span>
+                        <span id="footerReleaseTag" class="font-mono">latest</span>
+                    </div>
+                    <div class="rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 p-4 text-center">
+                        <div class="text-2xl font-black">GenZ KB</div>
+                        <div class="text-[11px] text-violet-100 mt-1">Signed Android Package</div>
+                    </div>
+                    <div class="mt-3 space-y-1.5 text-[11px] text-zinc-300">
+                        <div class="flex justify-between"><span>Target SDK</span><span class="font-mono text-white">Android 15 (35)</span></div>
+                        <div class="flex justify-between"><span>Tracking SDKs</span><span class="font-mono text-emerald-400">0 Found</span></div>
+                        <div class="flex justify-between"><span>Licence</span><span class="font-mono text-white">MIT</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clean Dark Footer -->
+        <footer class="mt-10 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-violet-600 to-cyan-400 flex items-center justify-center font-black text-white text-xs">gZ</span>
+                <div>
+                    <div class="font-bold text-white">GenZ Keyboard</div>
+                    <div>Created by Umaiz Sufiyan (<a href="https://github.com/sufiyan-sabeel" target="_blank" rel="noopener noreferrer" class="text-violet-400 hover:underline">@sufiyan-sabeel</a>)</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-5">
+                <a href="https://github.com/sufiyan-sabeel/genZ-keyboard" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Repository</a>
+                <a href="https://github.com/sufiyan-sabeel/genZ-keyboard/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Privacy Policy</a>
+                <a href="https://github.com/sufiyan-sabeel/genZ-keyboard/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">MIT License</a>
+                <a href="https://github.com/sufiyan-sabeel/genZ-keyboard/issues" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">Report Issue</a>
+            </div>
+        </footer>
+    </section>
+
+    <!-- =========================================================
+         FLOATING BOTTOM GLASS PILL NAVBAR (Exact Reference 0:01–0:47)
+         ========================================================= -->
+    <nav aria-label="Primary Navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] max-w-2xl">
+        <div class="glass-pill rounded-full px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+            <a href="#hero" class="flex items-center gap-2 shrink-0 pl-1">
+                <span class="w-7 h-7 rounded-full bg-gradient-to-tr from-violet-500 to-sky-400 flex items-center justify-center font-black text-[11px] text-white">gZ</span>
+                <span class="font-extrabold text-sm text-white tracking-tight hidden sm:inline">genZ·kb</span>
+            </a>
+
+            <div class="flex items-center gap-1 sm:gap-4 text-[11px] sm:text-xs font-semibold text-zinc-300 overflow-x-auto no-scrollbar">
+                <a href="#showcase" class="px-2.5 py-1.5 rounded-full hover:bg-white/10 hover:text-white transition whitespace-nowrap">Sandbox</a>
+                <a href="#themes" class="px-2.5 py-1.5 rounded-full hover:bg-white/10 hover:text-white transition whitespace-nowrap">Themes</a>
+                <a href="#health" class="px-2.5 py-1.5 rounded-full hover:bg-white/10 hover:text-white transition whitespace-nowrap text-emerald-300">Health</a>
+                <a href="#releases" class="px-2.5 py-1.5 rounded-full hover:bg-white/10 hover:text-white transition whitespace-nowrap">Releases</a>
+            </div>
+
+            <button type="button" onclick="openInstallerModal()"
+                    class="shrink-0 px-3.5 sm:px-4 py-2 rounded-full bg-white text-slate-950 hover:bg-violet-200 text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.122 8.98a12.13 12.13 0 0 0-10.244 0L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                </svg>
+                <span>Install</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- =========================================================
+         ANDROID APP INSTALLER MODAL (Smart Live APK Fetcher)
+         ========================================================= -->
+    <div id="installerModal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="relative w-full max-w-lg rounded-[2.2rem] bg-[#101016] border border-white/15 p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <button type="button" onclick="closeInstallerModal()" aria-label="Close installer"
+                    class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer">
+                ✕
+            </button>
+
+            <div class="flex items-center gap-3 mb-5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <svg class="w-7 h-7 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.122 8.98a12.13 12.13 0 0 0-10.244 0L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black text-white">Android App Installer</h3>
+                    <p class="text-xs text-zinc-400">Live package synced from <span class="font-mono text-violet-300">genZ-keyboard</span></p>
+                </div>
+            </div>
+
+            <!-- Live APK Package Card -->
+            <div class="rounded-2xl bg-black/60 border border-white/10 p-4 mb-5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span id="modalApkFilename" class="font-mono text-xs sm:text-sm font-bold text-white break-all">GenZKeyboard-latest.apk</span>
+                    <span id="modalApkVersion" class="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-mono font-bold">Checking...</span>
+                </div>
+                <div id="modalApkMeta" class="text-[11px] text-zinc-400 flex flex-wrap gap-3">
+                    <span>Platform: Android 8.0+ (API 26–35)</span>
+                    <span>·</span>
+                    <span id="modalApkSize">Size: Fetching...</span>
+                </div>
+
+                <!-- Dynamic Asset List if multiple APKs exist in latest release -->
+                <div id="modalExtraAssets" class="mt-3 space-y-2 hidden"></div>
+
+                <!-- Main Direct Download Action -->
+                <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                    <a id="modalDirectDownloadBtn" href="https://github.com/sufiyan-sabeel/genZ-keyboard/releases" target="_blank" rel="noopener noreferrer"
+                       class="flex-1 py-3.5 px-5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm text-center flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/25">
+                        <span>Download Android APK</span>
+                        <span>↓</span>
+                    </a>
+                    <button type="button" id="modalCopyApkUrlBtn"
+                            class="py-3.5 px-4 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition cursor-pointer">
+                        Copy Link
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4-Step Android Setup Guide (From Official Repo README) -->
+            <div class="space-y-2.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-400">Quick Setup on Android</div>
+                <div class="rounded-xl bg-white/5 p-3 flex items-start gap-3 text-xs">
+                    <span class="w-5 h-5 rounded-full bg-violet-500 text-white font-bold flex items-center justify-center shrink-0">1</span>
+                    <span class="text-zinc-300"><strong class="text-white">Download &amp; Open APK:</strong> Tap the downloaded file and allow "Install unknown apps" for your browser.</span>
+                </div>
+                <div class="rounded-xl bg-white/5 p-3 flex items-start gap-3 text-xs">
+                    <span class="w-5 h-5 rounded-full bg-violet-500 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                    <span class="text-zinc-300"><strong class="text-white">Enable Input Method:</strong> Open <span class="font-mono text-violet-300">Settings → System → Languages &amp; input → On-screen keyboard → GenZ Keyboard</span>.</span>
+                </div>
+                <div class="rounded-xl bg-white/5 p-3 flex items-start gap-3 text-xs">
+                    <span class="w-5 h-5 rounded-full bg-violet-500 text-white font-bold flex items-center justify-center shrink-0">3</span>
+                    <span class="text-zinc-300"><strong class="text-white">Switch &amp; Customize:</strong> Tap any text field, tap the keyboard icon in your nav bar, and pick your favorite Anime or Material 3 theme!</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT ENGINE:
+         1. Live GitHub Repo Health & Releases API (ONLY sufiyan-sabeel/genZ-keyboard)
+         2. Three.js 3D Hero Floating Shapes + 3D Health Core Orb
+         3. Interactive 3D Tiltable Android Keyboard Sandbox
+         4. Reference Animations (Theme Stack, Kinetic Focus, Light Mode, Release Deck)
+         ========================================================= -->
+        <script defer src="assets/site.js"></script>
+</body>
+</html>
+```

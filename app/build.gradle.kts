@@ -1,5 +1,10 @@
 import java.util.Properties
 
+// GenZ VoiceFlow: whisper.cpp собирается NDK (-PnoWhisperNative отключает нативную часть).
+val withWhisperNative = (project.findProperty("noWhisperNative") as String?)?.toBoolean() != true
+// -PabiSplit=arm64-v8a — отдельный APK под один ABI для проверки на телефоне.
+val abiSplit = (project.findProperty("abiSplit") as String?)?.takeIf { it.isNotBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,8 +19,8 @@ android {
         applicationId = "com.genz.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.7"
+        versionCode = 15
+        versionName = "1.1.0-beta.3"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -46,6 +51,19 @@ android {
     }
     val releaseStore = localProps.getProperty("RELEASE_STORE_FILE")?.let { rootProject.file(it) }?.takeIf { it.exists() }
     signingConfigs {
+        // Постоянный ключ тестовых сборок. Приходит из секретов CI, на диск кладётся только
+        // в $RUNNER_TEMP. Без секретов поведение прежнее — обычный debug-ключ.
+        val testStore = System.getenv("GENZ_TEST_KEYSTORE")?.takeIf { it.isNotBlank() }
+        if (testStore != null && file(testStore).isFile) {
+            create("persistentTest") {
+                storeFile = file(testStore)
+                storePassword = System.getenv("GENZ_TEST_STORE_PASSWORD")
+                keyAlias = System.getenv("GENZ_TEST_KEY_ALIAS")
+                keyPassword = System.getenv("GENZ_TEST_KEY_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
         getByName("debug") {
             enableV2Signing = true
             enableV3Signing = true
@@ -77,7 +95,10 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
-            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.findByName("persistentTest") ?: signingConfigs.getByName("debug")
+            // Отдельный package для тестовых сборок: ставится рядом с продовой клавиатурой и с
+            // прошлыми бетами, не задевая их данные и не требуя удаления.
+            applicationIdSuffix = ".beta3"
             versionNameSuffix = "-debug"
             isDebuggable = true
         }
@@ -118,6 +139,35 @@ android {
     lint {
         // lint-проверки из material3 1.5 (Expressive) собраны под более новый AGP и роняют lintVital — сборку не прерываем
         checkReleaseBuilds = false
+    }
+
+    if (withWhisperNative) {
+        ndkVersion = "27.0.12077973"
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+        defaultConfig {
+            externalNativeBuild {
+                cmake { arguments += listOf("-DANDROID_STL=c++_shared") }
+            }
+            ndk {
+                if (abiSplit == null) abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            }
+        }
+    }
+
+    if (abiSplit != null) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include(abiSplit)
+                isUniversalApk = false
+            }
+        }
     }
 
     dependenciesInfo {
@@ -175,6 +225,9 @@ dependencies {
 
     // JavaScript для модов (плагинов со скриптами): чистая Java, работает в режиме интерпретатора
     implementation("org.mozilla:rhino:1.7.15")
+
+    // распаковка моделей sherpa-onnx (.tar.bz2): в Android нет bzip2, библиотека чисто на Java
+    implementation("org.apache.commons:commons-compress:1.27.1")
 
     // ставит baseline-профили Compose при установке: быстрее первый показ клавиатуры и прокрутка
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")

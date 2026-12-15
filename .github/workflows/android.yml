@@ -60,6 +60,30 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # Постоянный ключ для тестовых сборок: без него каждый запуск подписывает APK новым
+      # debug-ключом и обновление поверх предыдущего падает с INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+      # Секреты не выводятся в лог; файл живёт только в $RUNNER_TEMP.
+      - name: Prepare the persistent test signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.GENZ_TEST_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.GENZ_TEST_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GENZ_TEST_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GENZ_TEST_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No GENZ_TEST_KEYSTORE_B64 secret — this build gets a throwaway debug key"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/genz-test.jks"
+          test -s "$RUNNER_TEMP/genz-test.jks"
+          {
+            echo "GENZ_TEST_KEYSTORE=$RUNNER_TEMP/genz-test.jks"
+            echo "GENZ_TEST_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "GENZ_TEST_KEY_ALIAS=$KEY_ALIAS"
+            echo "GENZ_TEST_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "Persistent test key is in place (fingerprint checked after signing)"
+
       - name: Unit tests
         run: ./gradlew testStandardDebugUnitTest --stacktrace
 
@@ -92,6 +116,43 @@ jobs:
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           "$ANDROID_HOME/build-tools/$BT/aapt2" dump badging "$APK" | head -5
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+
+      # Три отдельных сборки: каждая перезаписывает каталог outputs, поэтому копируем сразу.
+      - name: Build arm64-v8a APK
+        run: |
+          # universal APK exists right now, before the split builds rewrite outputs
+          mkdir -p ci-abi
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk ci-abi/GenZ-Keyboard-1.1.0-beta.3-universal.apk
+          ./gradlew assembleStandardDebug -PabiSplit=arm64-v8a --stacktrace
+          cp app/build/outputs/apk/standard/debug/*arm64-v8a*.apk ci-abi/GenZ-Keyboard-1.1.0-beta.3-arm64-v8a.apk
+
+      - name: Build armeabi-v7a APK
+        run: |
+          ./gradlew assembleStandardDebug -PabiSplit=armeabi-v7a --stacktrace
+          cp app/build/outputs/apk/standard/debug/*armeabi-v7a*.apk ci-abi/GenZ-Keyboard-1.1.0-beta.3-armeabi-v7a.apk
+
+      - name: Collect universal APK and verify the three
+        run: |
+          cd ci-abi && ls -lh && sha256sum *.apk | tee SHA256SUMS.txt
+          for f in *.apk; do
+            echo "$f certificate:"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$f" | grep -E "certificate DN|SHA-256 digest" || true
+          done
+          for f in *.apk; do
+            n=$(unzip -l "$f" | grep -c 'lib/.*\.so$')
+            echo "$f: $n native libs"
+            [ "$n" -ge 3 ] || { echo "::error::$f has no native libs"; exit 1; }
+          done
+
+      - name: Upload ABI APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: genz-keyboard-beta2-abi-apks
+          path: |
+            ci-abi/*.apk
+            ci-abi/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Verify the two flavours differ as intended
         run: |

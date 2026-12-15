@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -530,6 +531,12 @@ private fun VoiceDiagnosticsSection() {
             null,
             onClick = {},
             interactive = false
+        )
+        ActionItem(
+            Icons.Rounded.Share,
+            tr("Поделиться диагностикой"),
+            tr("Файл с журналом голосового ввода: движок, модель, время, ошибки. Без аудио и без текста расшифровок"),
+            onClick = { runCatching { VoiceFlowDiagnostics.share(context) } }
         )
     }
 }

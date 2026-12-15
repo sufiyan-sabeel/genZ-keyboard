@@ -1677,4 +1677,6 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Этот движок выберется при нажатии на микрофон" to "This engine will be used when you tap the microphone",
     "Поле ввода не приняло текст. Скопируйте его кнопкой «Копировать»" to "The field did not accept the text. Copy it with the Copy button",
     "Распознавание не уложилось в {0} секунд. Попробуйте модель поменьше" to "Transcription did not finish within {0} seconds. Try a smaller model",
+    "Поделиться диагностикой" to "Share diagnostics",
+    "Файл с журналом голосового ввода: движок, модель, время, ошибки. Без аудио и без текста расшифровок" to "A file with the voice input journal: engine, model, timings, errors. No audio and no transcript text",
 )

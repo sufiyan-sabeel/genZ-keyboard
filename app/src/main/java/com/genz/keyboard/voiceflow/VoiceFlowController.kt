@@ -286,6 +286,7 @@ class VoiceFlowController(
             return
         }
         val inserted = VoiceFlowHost.insert(text)
+        VoiceFlowDiagnostics.log("insert", if (inserted) "ok chars=${text.length}" else "refused by field")
         if (!inserted) {
             // поле не приняло текст: не врём «вставлено» и не теряем расшифровку
             phase = Phase.RESULT
@@ -433,8 +434,14 @@ class VoiceFlowController(
         val e = engineFor() ?: run {
             phase = Phase.ERROR
             error = tr("Выбранный движок не умеет работать с записью")
+            VoiceFlowDiagnostics.log("transcribe: no engine", "kind=${config.engine.id}")
             return
         }
+        VoiceFlowDiagnostics.log(
+            "transcribe: start",
+            "engine=${e.id} model=${if (e.id == "local") config.modelId else config.sherpaModelId} " +
+                "seconds=${"%.1f".format(audio.samples.size / 16000f)}"
+        )
         engine?.release()
         engine = e
         phase = Phase.TRANSCRIBING
@@ -443,9 +450,14 @@ class VoiceFlowController(
         job?.cancel()
         job = scope.launch {
             try {
+                val startedAt = android.os.SystemClock.elapsedRealtime()
                 val raw = withTimeout(TRANSCRIBE_TIMEOUT_MS) {
                     e.transcribe(audio, languageTag) { p -> progress = p * 0.8f }
                 }
+                VoiceFlowDiagnostics.log(
+                    "transcribe: done",
+                    "engine=${e.id} ms=${android.os.SystemClock.elapsedRealtime() - startedAt} chars=${raw.length}"
+                )
                 original = raw
                 phase = Phase.CLEANING
                 status = tr("Привожу текст в порядок…")
@@ -499,6 +511,7 @@ class VoiceFlowController(
                 phase = Phase.ERROR
                 error = tr("Не хватает памяти для распознавания. Возьмите модель поменьше в настройках")
             } catch (t: Throwable) {
+                VoiceFlowDiagnostics.log("transcribe: error", "${t.javaClass.simpleName}: ${t.message}")
                 phase = Phase.ERROR
                 error = t.message ?: tr("Распознавание не удалось")
             } finally {

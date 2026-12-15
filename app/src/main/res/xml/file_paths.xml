@@ -3,4 +3,5 @@
     <cache-path name="shared_gifs" path="gifs/" />
     <files-path name="clips" path="clips/" />
     <cache-path name="updates" path="updates/" />
+    <cache-path name="diagnostics" path="diagnostics/" />
 </paths>

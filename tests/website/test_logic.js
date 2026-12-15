@@ -1,6 +1,6 @@
 // Проверка чистых функций из site.js на реальных формах данных GitHub.
 const fs = require('fs');
-const src = fs.readFileSync('../assets/site.js', 'utf8');
+const src = fs.readFileSync('../../assets/site.js', 'utf8');
 
 function grab(name) {
   const i = src.indexOf(`function ${name}(`);

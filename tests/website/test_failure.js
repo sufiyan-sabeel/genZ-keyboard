@@ -1,5 +1,5 @@
 const fs = require('fs');
-const src = fs.readFileSync('../assets/site.js', 'utf8');
+const src = fs.readFileSync('../../assets/site.js', 'utf8');
 const store = {};
 function el(id){ return store[id] || (store[id] = { id, textContent:'', innerHTML:'', href:'', className:'', style:{}, children:[],
   classList:{add(){},remove(){},contains(){return false;}}, appendChild(c){this.children.push(c);}, setAttribute(){}, addEventListener(){} }); }

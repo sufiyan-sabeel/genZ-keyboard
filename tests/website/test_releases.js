@@ -1,6 +1,6 @@
 // Прогон настоящей processLiveReleases() на реальном ответе GitHub с заглушкой DOM.
 const fs = require('fs');
-const src = fs.readFileSync('../assets/site.js', 'utf8');
+const src = fs.readFileSync('../../assets/site.js', 'utf8');
 
 // --- минимальная заглушка DOM ---
 const store = {};
@@ -49,7 +49,7 @@ const code = [
 const api = new Function(code)();
 
 // --- реальные данные GitHub ---
-const releases = JSON.parse(fs.readFileSync('./releases.json', 'utf8'));
+const releases = JSON.parse(fs.readFileSync('releases.json', 'utf8'));
 api.processLiveReleases(releases, []);
 
 let fail = 0;

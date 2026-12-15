@@ -1675,4 +1675,6 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Скачайте модель: без неё диктовка не начнётся" to "Download a model: dictation cannot start without one",
     "Установленные модели совместимы с языком и памятью" to "The installed models match the language and available memory",
     "Этот движок выберется при нажатии на микрофон" to "This engine will be used when you tap the microphone",
+    "Поле ввода не приняло текст. Скопируйте его кнопкой «Копировать»" to "The field did not accept the text. Copy it with the Copy button",
+    "Распознавание не уложилось в {0} секунд. Попробуйте модель поменьше" to "Transcription did not finish within {0} seconds. Try a smaller model",
 )

@@ -15,20 +15,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
  * Состояние и весь сценарий голосового ввода: запись → расшифровка → (необязательная) чистка →
  * проверка голосовых команд → текст на экране или сразу в поле.
  *
- * Контроллер не вставляет текст сам: клавиатура даёт ему [insertText] и [runCommand], поэтому
+ * Контроллер не вставляет текст сам: клавиатура привязывается через [VoiceFlowHost], поэтому
  * вся работа с полем ввода (курсор, выделение, пароли) остаётся в одном месте — в KeyboardService.
  */
 class VoiceFlowController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val settingsProvider: () -> KeyboardSettings,
-    private val insertText: (String) -> Unit,
-    private val runCommand: (VoiceCommands.Action) -> Unit
+    /** Слушатель смены фазы: сервис по нему обновляет панель и отпускает ресурсы. */
+    private val onPhase: ((Phase) -> Unit)? = null
 ) {
 
     enum class Phase { IDLE, RECORDING, TRANSCRIBING, CLEANING, RESULT, ERROR }
@@ -112,6 +113,9 @@ class VoiceFlowController(
 
     val capture = AudioCapture(context)
     private var job: Job? = null
+
+    /** Сколько ждём распознавание, прежде чем честно сказать, что не успели. */
+    private val TRANSCRIBE_TIMEOUT_MS = 120_000L
     private var engine: SpeechEngine? = null
     private var lastAudio: SpeechAudio? = null
     private var languageTag: String = ""
@@ -203,6 +207,8 @@ class VoiceFlowController(
     }
 
     fun start(languageTag: String) {
+        // второе нажатие во время записи или распознавания не запускает вторую сессию
+        if (phase == Phase.RECORDING || phase == Phase.TRANSCRIBING || phase == Phase.CLEANING) return
         this.languageTag = languageTag
         reloadConfig()
         error = null
@@ -225,7 +231,8 @@ class VoiceFlowController(
             error = reason
             return
         }
-        if (!capture.start(scope)) {
+        val started = runCatching { capture.start(scope) }.getOrDefault(false)
+        if (!started) {
             phase = Phase.ERROR
             error = tr("Микрофон занят другим приложением")
             return
@@ -278,7 +285,13 @@ class VoiceFlowController(
             phase = Phase.IDLE
             return
         }
-        insertText(text)
+        val inserted = VoiceFlowHost.insert(text)
+        if (!inserted) {
+            // поле не приняло текст: не врём «вставлено» и не теряем расшифровку
+            phase = Phase.RESULT
+            error = tr("Поле ввода не приняло текст. Скопируйте его кнопкой «Копировать»")
+            return
+        }
         VoiceFlowPrefs.clearDraft(context)
         lastInsertedText = text
         lastInsertedLength = text.length
@@ -289,7 +302,7 @@ class VoiceFlowController(
 
     fun undoLastInsert() {
         if (!canUndo) return
-        runCommand(VoiceCommands.Action.UNDO)
+        VoiceFlowHost.command(VoiceCommands.Action.UNDO)
         lastInsertedText = ""
         lastInsertedLength = 0
     }
@@ -430,7 +443,9 @@ class VoiceFlowController(
         job?.cancel()
         job = scope.launch {
             try {
-                val raw = e.transcribe(audio, languageTag) { p -> progress = p * 0.8f }
+                val raw = withTimeout(TRANSCRIBE_TIMEOUT_MS) {
+                    e.transcribe(audio, languageTag) { p -> progress = p * 0.8f }
+                }
                 original = raw
                 phase = Phase.CLEANING
                 status = tr("Привожу текст в порядок…")
@@ -452,8 +467,8 @@ class VoiceFlowController(
                 val cmd = VoiceCommands.detect(cleaned, config.commands)
                 if (cmd.action != null) {
                     val head = cmd.text.trim()
-                    if (head.isNotEmpty()) insertText(head)
-                    runCommand(cmd.action)
+                    if (head.isNotEmpty()) VoiceFlowHost.insert(head)
+                    VoiceFlowHost.command(cmd.action)
                     lastInsertedText = head
                     lastInsertedLength = head.length
                     phase = Phase.IDLE

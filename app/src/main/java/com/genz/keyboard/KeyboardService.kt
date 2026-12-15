@@ -841,6 +841,7 @@ class ComposeKeyboardService : InputMethodService(),
         runCatching { unregisterReceiver(powerReceiver) }
         predictionJob?.cancel()
         voice.release()
+        com.genz.keyboard.voiceflow.VoiceFlowHost.unbind()
         voiceFlow?.let { flow ->
             com.genz.keyboard.voiceflow.VoiceFlowHost.detach(flow)
             flow.release()
@@ -2687,7 +2688,13 @@ class ComposeKeyboardService : InputMethodService(),
 
     private fun flowOrNull(): com.genz.keyboard.voiceflow.VoiceFlowController? {
         voiceFlow?.let { return it }
-        runCatching { com.genz.keyboard.voiceflow.VoiceFlowHost.controller }.getOrNull()?.let {
+        // Привязка обновляется при каждом старте сервиса: контроллер переживает перезапуск,
+        // а InputConnection — нет. Без этого распознавание работало, а вставка молча терялась.
+        com.genz.keyboard.voiceflow.VoiceFlowHost.bind(
+            insert = { text -> insertDictated(text) },
+            command = { action -> runVoiceCommand(action) }
+        )
+        com.genz.keyboard.voiceflow.VoiceFlowHost.controller?.let {
             voiceFlow = it
             return it
         }
@@ -2695,9 +2702,7 @@ class ComposeKeyboardService : InputMethodService(),
             com.genz.keyboard.voiceflow.VoiceFlowController(
                 context = this,
                 scope = serviceScope,
-                settingsProvider = { settings },
-                insertText = { text -> insertDictated(text) },
-                runCommand = { action -> runVoiceCommand(action) }
+                settingsProvider = { settings }
             ).also {
                 voiceFlow = it
                 com.genz.keyboard.voiceflow.VoiceFlowHost.attach(it)
@@ -2709,18 +2714,23 @@ class ComposeKeyboardService : InputMethodService(),
      * Текст от VoiceFlow вставляется как есть: чистка и команды уже отработали в контроллере,
      * повторно их здесь запускать нельзя — получится двойная правка.
      */
-    private fun insertDictated(text: String) {
-        val ic = currentInputConnection ?: return
+    private fun insertDictated(text: String): Boolean {
+        val ic = currentInputConnection ?: return false
         var t = text.trim()
-        if (t.isEmpty()) return
+        if (t.isEmpty()) return false
         if (kb.shift != ShiftState.OFF && kb.language.hasCase) t = t.replaceFirstChar { it.uppercase() }
         val before = runCatching { ic.getTextBeforeCursor(1, 0) }.getOrNull()?.lastOrNull()
         if (before != null && !before.isWhitespace() && before !in "([{«\"'„“") t = " $t"
         val committed = "$t "
-        commitText(committed)
+        val ok = runCatching {
+            commitText(committed)
+            true
+        }.getOrDefault(false)
+        if (!ok) return false
         lastDictation = committed
         if (kb.shift == ShiftState.SINGLE) kb.shift = ShiftState.OFF
         expectUnknown()
+        return true
     }
 
     /** Голосовые команды: работают только с тем полем, куда сейчас печатаем. */

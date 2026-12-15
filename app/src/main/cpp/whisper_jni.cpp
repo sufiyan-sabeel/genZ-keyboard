@@ -96,7 +96,7 @@ Java_com_genz_keyboard_voiceflow_WhisperNative_transcribe(
     // По умолчанию whisper перебирает несколько вариантов декодирования и при неудаче повторяет
     // проход с растущей температурой. На телефоне это умножает время в разы — со стороны выглядит
     // как зависание. Фиксируем один проход и отключаем температурные повторы.
-    params.best_of = 1;
+    params.greedy.best_of = 1;
     params.temperature_inc = 0.0f;
     params.no_timestamps = true;
     params.suppress_blank = true;

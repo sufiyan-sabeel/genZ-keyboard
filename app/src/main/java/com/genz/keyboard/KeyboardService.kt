@@ -2690,6 +2690,7 @@ class ComposeKeyboardService : InputMethodService(),
         voiceFlow?.let { return it }
         // Привязка обновляется при каждом старте сервиса: контроллер переживает перезапуск,
         // а InputConnection — нет. Без этого распознавание работало, а вставка молча терялась.
+        com.genz.keyboard.voiceflow.VoiceFlowDiagnostics.init(this)
         com.genz.keyboard.voiceflow.VoiceFlowHost.bind(
             insert = { text -> insertDictated(text) },
             command = { action -> runVoiceCommand(action) }

@@ -56,6 +56,8 @@ internal fun VoiceSettingsPage(settings: KeyboardSettings) {
 internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // журнал нужен и здесь: пользователь делится диагностикой именно с этого экрана
+    remember { VoiceFlowDiagnostics.init(context); true }
     var cfg by remember { mutableStateOf(VoiceFlowPrefs.read(context)) }
     var downloading by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }

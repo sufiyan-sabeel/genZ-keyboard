@@ -22,10 +22,36 @@ object VoiceFlowDiagnostics {
     private const val MAX_LINES = 400
     private const val FILE_NAME = "voiceflow-diagnostics.txt"
     private val lines = ArrayDeque<String>()
-    private val stamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
+    /**
+     * Файл журнала. Держим только application context — утечки нет.
+     * Пустой файл с телефона показал, что память не годится: после перезапуска процесса
+     * (а он случается и при крахе) события исчезали, и диагностика приходила пустой.
+     */
+    @Volatile
+    private var appContext: android.content.Context? = null
+
+    private const val LOG_FILE = "voiceflow-journal.log"
+    private const val MAX_FILE_BYTES = 256 * 1024
+
+    /** Вызывается при старте сервиса и экрана настроек. Пишет отметку о запуске. */
+    fun init(context: android.content.Context) {
+        val app = context.applicationContext
+        appContext = app
+        val file = File(app.filesDir, LOG_FILE)
+        // при первом запуске после обновления — начинаем новый файл
+        if (!file.exists()) {
+            file.parentFile?.mkdirs()
+            file.writeText("")
+            append("app start", "version=${appVersion(app)} android=${android.os.Build.VERSION.SDK_INT}")
+        } else {
+            append("app start", "version=${appVersion(app)}")
+        }
+        restoreFromDisk()
+    }
 
     @Synchronized
-    fun log(event: String, detail: String = "") {
+    private fun append(event: String, detail: String) {
         val line = buildString {
             append(stamp.format(Date()))
             append("  ")
@@ -37,13 +63,36 @@ object VoiceFlowDiagnostics {
         }
         lines.addLast(line)
         while (lines.size > MAX_LINES) lines.removeFirst()
+        // сразу на диск: событие должно пережить падение процесса
+        val ctx = appContext ?: return
+        runCatching {
+            val file = File(ctx.filesDir, LOG_FILE)
+            if (file.length() > MAX_FILE_BYTES) file.writeText("")
+            file.appendText(line + "\n")
+        }
     }
+
+    @Synchronized
+    private fun restoreFromDisk() {
+        val ctx = appContext ?: return
+        runCatching {
+            lines.clear()
+            File(ctx.filesDir, LOG_FILE).readLines().takeLast(MAX_LINES).forEach { l ->
+                if (l.isNotBlank()) lines.addLast(l)
+            }
+        }
+    }
+    private val stamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
+    @Synchronized
+    fun log(event: String, detail: String = "") = append(event, detail)
 
     @Synchronized
     fun snapshot(): List<String> = lines.toList()
 
     /** Записать журнал в файл и вернуть его — для отправки через share sheet. */
     fun writeFile(context: Context): File {
+        if (appContext == null) init(context) else restoreFromDisk()
         val dir = File(context.cacheDir, "diagnostics").apply { mkdirs() }
         val file = File(dir, FILE_NAME)
         val header = buildString {
@@ -76,7 +125,7 @@ object VoiceFlowDiagnostics {
         })
     }
 
-    private fun appVersion(context: Context): String = runCatching {
+    private fun appVersion(context: android.content.Context): String = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         "${info.versionName} (${info.longVersionCode})"
     }.getOrDefault("unknown")

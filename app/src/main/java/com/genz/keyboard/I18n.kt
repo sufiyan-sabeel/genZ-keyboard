@@ -1695,4 +1695,12 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Нет выделенного текста" to "No text is selected",
     "Нужен ключ ИИ для голосовой правки" to "An AI key is required for voice editing",
     "Слишком длинный выделенный текст: {0} знаков, предел {1}" to "The selection is too long: {0} characters, the limit is {1}",
+    // Свои символы при удержании (из Expressive Keyboard 11.3.4)
+    "Добавить символы" to "Add symbols",
+    "Нажмите, чтобы убрать" to "Tap to remove",
+    "Например: d = $ ₽ € — первый символ станет подписью на клавише" to "For example: d = \$ ₽ € — the first symbol becomes the key's label",
+    "Свои наборы важнее каталога и плагинов: удерживайте клавишу, чтобы выбрать символ" to "Your own sets win over the catalogue and plugins: hold the key to pick a symbol",
+    "Свои символы при удержании" to "Custom hold symbols",
+    "Свои символы" to "Custom symbols",
+    "Что появляется при удержании клавиши: свои наборы символов" to "What appears when you hold a key: your own symbol sets",
 )

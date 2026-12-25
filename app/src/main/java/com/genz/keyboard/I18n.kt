@@ -1694,4 +1694,5 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "ИИ не ответил" to "The AI did not answer",
     "Нет выделенного текста" to "No text is selected",
     "Нужен ключ ИИ для голосовой правки" to "An AI key is required for voice editing",
+    "Слишком длинный выделенный текст: {0} знаков, предел {1}" to "The selection is too long: {0} characters, the limit is {1}",
 )

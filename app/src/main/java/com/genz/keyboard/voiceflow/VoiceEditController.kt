@@ -53,6 +53,9 @@ data class EditResult(
 
 object VoiceEditEngine {
 
+    /** Предел выделенного текста: больше провайдер всё равно не переварит за разумное время. */
+    const val MAX_SELECTION_CHARS = 4000
+
     /** Инструкция для модели. Чистая функция — покрыта тестами. */
     fun instructionFor(request: EditRequest): String {
         val base = when (request.operation) {
@@ -109,11 +112,25 @@ object VoiceEditEngine {
         if (selected.isEmpty()) {
             return EditResult(request.selected, request.selected, request.operation, false, tr("Нет выделенного текста"))
         }
+        // Слишком длинный кусок не отправляем: провайдер его отклонит, а пользователь не поймёт почему.
+        if (selected.length > MAX_SELECTION_CHARS) {
+            return EditResult(
+                selected, selected, request.operation, false,
+                tr("Слишком длинный выделенный текст: {0} знаков, предел {1}", selected.length, MAX_SELECTION_CHARS)
+            )
+        }
         if (!hasLlm) {
             return EditResult(selected, selected, request.operation, false, tr("Нужен ключ ИИ для голосовой правки"))
         }
         val instruction = instructionFor(request)
-        val out = aiCall(instruction, selected)
+        val out = try {
+            aiCall(instruction, selected)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            // отмена — не ошибка провайдера, её нельзя превращать в текст ошибки
+            throw c
+        }
+        // Ответ провайдера может прийти и как отмена внутри Result — тогда тоже пробрасываем
+        out.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
         val text = out.getOrNull()?.let { VoiceFlowTextEnhancer.sanitize(it) }
         if (text.isNullOrBlank()) {
             return EditResult(

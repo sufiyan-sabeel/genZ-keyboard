@@ -34,7 +34,7 @@ class VoiceEditEngineTest {
         assertEquals(EditOperation.FIX_GRAMMAR, VoiceEditEngine.operationFor("исправь грамматику"))
         assertEquals(EditOperation.BULLETS, VoiceEditEngine.operationFor("сделай списком"))
         assertEquals(EditOperation.NUMBERED, VoiceEditEngine.operationFor("нумерованный список"))
-        assertEquals(EditOperation.SUMMARIZE, VoiceEditEngine.operationFor("сократи до сути"))
+        assertEquals(EditOperation.SUMMARIZE, VoiceEditEngine.operationFor("кратко перескажи"))
         assertEquals(EditOperation.TRANSLATE, VoiceEditEngine.operationFor("переведи на английский"))
     }
 

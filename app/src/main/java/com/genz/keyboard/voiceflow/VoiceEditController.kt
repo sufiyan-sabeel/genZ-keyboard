@@ -80,7 +80,7 @@ object VoiceEditEngine {
     fun operationFor(spoken: String): EditOperation {
         val t = spoken.lowercase()
         return when {
-            listOf("bullet", "маркирован", "списк").any { it in t } && listOf("нумер", "numbered", "номер").any { it in t } ->
+            listOf("bullet", "маркирован", "списк", "список").any { it in t } && listOf("нумер", "numbered", "номер").any { it in t } ->
                 EditOperation.NUMBERED
             listOf("bullet", "маркирован", "списк", "список").any { it in t } -> EditOperation.BULLETS
             listOf("номер", "numbered", "нумерован").any { it in t } -> EditOperation.NUMBERED

@@ -82,7 +82,7 @@ object VoiceEditEngine {
         return when {
             listOf("bullet", "маркирован", "списк").any { it in t } && listOf("нумер", "numbered", "номер").any { it in t } ->
                 EditOperation.NUMBERED
-            listOf("bullet", "маркирован").any { it in t } -> EditOperation.BULLETS
+            listOf("bullet", "маркирован", "списк", "список").any { it in t } -> EditOperation.BULLETS
             listOf("номер", "numbered", "нумерован").any { it in t } -> EditOperation.NUMBERED
             listOf("summar", "кратк", "суть", "резюме").any { it in t } -> EditOperation.SUMMARIZE
             listOf("translat", "перевед", "перевести").any { it in t } -> EditOperation.TRANSLATE

@@ -189,3 +189,79 @@ class VoiceFlowTextEnhancerTest {
         assertEquals("quota", out.error)
     }
 }
+
+/** Точная расшифровка и словарь в инструкции. */
+class VoiceFlowExactWordingTest {
+
+    private val ok: suspend (String, String) -> Result<String> = { _, _ -> Result.success("AI rewrote this.") }
+
+    @Test
+    fun `exact wording never calls the model and never cleans`() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        val counting: suspend (String, String) -> Result<String> = { _, _ -> calls++; Result.success("x") }
+        val raw = "so um  the meeting is friday"
+        val out = VoiceFlowTextEnhancer.enhanceCore(
+            raw,
+            EnhanceRequest(mode = EnhanceMode.GRAMMAR, exact = true),
+            hasLlm = true,
+            aiCall = counting,
+            vocabulary = listOf("Kubernetes")
+        )
+        assertEquals(0, calls)
+        assertEquals(raw, out.enhanced)
+        assertEquals(raw, out.original)
+        assertFalse(out.usedAi)
+    }
+
+    @Test
+    fun `exact wording still allows an explicit translation`() = kotlinx.coroutines.runBlocking {
+        val instructions = mutableListOf<String>()
+        val fake: suspend (String, String) -> Result<String> = { instruction, text ->
+            instructions += instruction
+            Result.success("translated")
+        }
+        val out = VoiceFlowTextEnhancer.enhanceCore(
+            "hello there",
+            EnhanceRequest(mode = EnhanceMode.GRAMMAR, exact = true, targetLanguage = "hi"),
+            hasLlm = true,
+            aiCall = fake
+        )
+        assertEquals(1, instructions.size)
+        assertTrue(instructions[0].contains("Translate"))
+        assertEquals("translated", out.translated)
+        assertEquals("hello there", out.enhanced)
+    }
+
+    @Test
+    fun `vocabulary reaches the instruction`() = kotlinx.coroutines.runBlocking {
+        val instructions = mutableListOf<String>()
+        val fake: suspend (String, String) -> Result<String> = { instruction, _ ->
+            instructions += instruction
+            Result.success("Kubernetes is ready.")
+        }
+        VoiceFlowTextEnhancer.enhanceCore(
+            "kubernetes is ready",
+            EnhanceRequest(mode = EnhanceMode.GRAMMAR),
+            hasLlm = true,
+            aiCall = fake,
+            vocabulary = listOf("Kubernetes", "GenZ")
+        )
+        assertTrue(instructions[0].contains("Kubernetes"))
+        assertTrue(instructions[0].contains("GenZ"))
+    }
+
+    @Test
+    fun `a clean-mode request ignores the vocabulary because it never calls ai`() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        val counting: suspend (String, String) -> Result<String> = { _, _ -> calls++; Result.success("x") }
+        val out = VoiceFlowTextEnhancer.enhanceCore(
+            "hello  world",
+            EnhanceRequest(mode = EnhanceMode.CLEAN),
+            hasLlm = true,
+            aiCall = counting,
+            vocabulary = listOf("Kubernetes")
+        )
+        assertEquals(0, calls)
+        assertEquals("hello world", out.enhanced)
+    }
+}

@@ -51,7 +51,9 @@ data class EnhanceRequest(
     /** Язык, на котором говорили (ISO 639-1). */
     val sourceLanguage: String = "en",
     /** Язык перевода; null — не переводить. */
-    val targetLanguage: String? = null
+    val targetLanguage: String? = null,
+    /** Точная расшифровка: ни чистка, ни ИИ текст не меняют. */
+    val exact: Boolean = false
 ) {
     val wantsTranslation: Boolean get() = !targetLanguage.isNullOrBlank() && targetLanguage != sourceLanguage
 }
@@ -88,7 +90,7 @@ object VoiceFlowTextEnhancer {
      * Инструкция для модели. Собирается только из [request] — чистая функция, покрыта тестами.
      * Явно запрещает выдумывать факты и менять имена, числа и термины.
      */
-    fun instructionFor(request: EnhanceRequest): String {
+    fun instructionFor(request: EnhanceRequest, vocabulary: List<String> = emptyList()): String {
         val base = when (request.mode) {
             EnhanceMode.ORIGINAL, EnhanceMode.CLEAN -> ""
             EnhanceMode.GRAMMAR ->
@@ -99,7 +101,8 @@ object VoiceFlowTextEnhancer {
                     "Remove filler words and false starts. Do not add or remove information."
         }
         val tone = toneInstruction(request.tone)
-        return listOf(base, tone).filter { it.isNotBlank() }.joinToString(" ")
+        val vocab = VoiceFlowVocabulary.instruction(vocabulary)
+        return listOf(base, tone, vocab).filter { it.isNotBlank() }.joinToString(" ")
     }
 
     fun translationInstruction(targetLanguage: String): String =
@@ -157,7 +160,10 @@ object VoiceFlowTextEnhancer {
             AiFix.run(context, input, keys, request.sourceLanguage, AiTask.CUSTOM, instruction)
                 .map { it.first }
         }
-        return enhanceCore(raw, request, AiFix.hasLlm(keys), call)
+        return enhanceCore(
+            raw, request, AiFix.hasLlm(keys), call,
+            vocabulary = VoiceFlowVocabulary.load(context)
+        )
     }
 
     /**
@@ -168,15 +174,21 @@ object VoiceFlowTextEnhancer {
         raw: String,
         request: EnhanceRequest,
         hasLlm: Boolean,
-        aiCall: suspend (instruction: String, text: String) -> Result<String>
+        aiCall: suspend (instruction: String, text: String) -> Result<String>,
+        vocabulary: List<String> = emptyList()
     ): EnhanceResult {
         val text = raw.trim()
         if (text.isEmpty()) {
             return EnhanceResult(original = raw, enhanced = raw, note = tr("Ничего не распознано"))
         }
 
-        val local = LocalSpeechClean.clean(text, request.sourceLanguage).ifBlank { text }
+        // Точная расшифровка: ни чистка, ни ИИ текст не меняют — слово в слово, как распознано.
+        val local = if (request.exact) text
+        else LocalSpeechClean.clean(text, request.sourceLanguage).ifBlank { text }
 
+        if (request.exact && !request.wantsTranslation) {
+            return EnhanceResult(original = text, enhanced = text)
+        }
         if (request.mode == EnhanceMode.ORIGINAL && !request.wantsTranslation) {
             return EnhanceResult(original = text, enhanced = text)
         }
@@ -197,7 +209,7 @@ object VoiceFlowTextEnhancer {
         var usedAi = false
         var error: String? = null
 
-        val instruction = instructionFor(request)
+        val instruction = if (request.exact) "" else instructionFor(request, vocabulary)
         if (instruction.isNotBlank()) {
             val out = aiCall(instruction, local)
             val clean = out.getOrNull()?.let { sanitize(it) }

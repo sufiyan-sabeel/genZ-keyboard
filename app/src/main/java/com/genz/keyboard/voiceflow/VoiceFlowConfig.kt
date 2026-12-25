@@ -59,6 +59,8 @@ data class VoiceFlowConfig(
     val tone: String = WritingTone.NEUTRAL.id,
     /** Язык перевода, пусто — не переводить. */
     val translateTo: String = "",
+    /** Точная расшифровка: слово в слово, без чистки и без ИИ. */
+    val exactWording: Boolean = false,
     val cleanup: CleanupMode = CleanupMode.LOCAL,
     /** Голосовые команды («новая строка», «точка») — по умолчанию включены. */
     val commands: Boolean = true,
@@ -116,6 +118,7 @@ object VoiceFlowPrefs {
             enhanceMode = p.getString("enhance_mode", EnhanceMode.CLEAN.id) ?: EnhanceMode.CLEAN.id,
             tone = p.getString("tone", WritingTone.NEUTRAL.id) ?: WritingTone.NEUTRAL.id,
             translateTo = p.getString("translate_to", "") ?: "",
+            exactWording = p.getBoolean("exact_wording", false),
             cleanup = CleanupMode.from(p.getString("cleanup", null)),
             commands = p.getBoolean("commands", true),
             keepHistory = p.getBoolean("history", false),
@@ -134,6 +137,7 @@ object VoiceFlowPrefs {
             .putString("enhance_mode", cfg.enhanceMode)
             .putString("tone", cfg.tone)
             .putString("translate_to", cfg.translateTo)
+            .putBoolean("exact_wording", cfg.exactWording)
             .putString("cleanup", cfg.cleanup.id)
             .putBoolean("commands", cfg.commands)
             .putBoolean("history", cfg.keepHistory)

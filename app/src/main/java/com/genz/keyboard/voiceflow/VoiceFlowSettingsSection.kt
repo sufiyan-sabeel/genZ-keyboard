@@ -7,6 +7,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
@@ -112,6 +116,45 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
         ) { id -> save(cfg.copy(languageTag = if (id == "auto") "" else id)) }
     }
 
+    SettingsSection(tr("Свой словарь")) {
+        var words by remember { mutableStateOf(VoiceFlowVocabulary.load(context)) }
+
+        ActionItem(
+            Icons.Rounded.MenuBook,
+            tr("Словарь VoiceFlow"),
+            tr("Термины, имена и проекты, которые ИИ должен писать точно так. Словарь не добавляет в текст того, чего вы не говорили") +
+                " · " + VoiceFlowVocabulary.summary(words),
+            onClick = {}
+        )
+        var adding by remember { mutableStateOf(false) }
+        ActionItem(
+            Icons.Rounded.Add,
+            tr("Добавить слово"),
+            tr("Например: Kubernetes, GenZ, Sufiyan"),
+            onClick = { adding = true }
+        )
+        if (adding) {
+            TextInputDialog(
+                title = "Добавить слово",
+                initial = "",
+                hint = "Слово или короткая фраза",
+                onDismiss = { adding = false },
+                onDone = { value ->
+                    words = VoiceFlowVocabulary.add(context, value)
+                    adding = false
+                }
+            )
+        }
+        words.takeLast(20).forEach { word ->
+            ActionItem(
+                Icons.Rounded.Close,
+                word,
+                tr("Нажмите, чтобы убрать из словаря"),
+                onClick = { words = VoiceFlowVocabulary.remove(context, word) }
+            )
+        }
+    }
+
     if (cfg.engine == VoiceEngineKind.LOCAL || cfg.engine == VoiceEngineKind.AUTO) {
         SettingsSection(tr("Модель на телефоне")) {
             val model = WhisperModelManager.byId(cfg.modelId)
@@ -180,6 +223,13 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     }
 
     SettingsSection(tr("Улучшение текста")) {
+        ToggleItem(
+            Icons.Rounded.TextFields,
+            tr("Точная расшифровка"),
+            tr("Слово в слово, как распознано: без чистки, без ИИ и без словаря"),
+            cfg.exactWording
+        ) { on -> save(cfg.copy(exactWording = on)) }
+
         ChoiceItem(
             Icons.Rounded.AutoFixHigh,
             tr("Режим"),

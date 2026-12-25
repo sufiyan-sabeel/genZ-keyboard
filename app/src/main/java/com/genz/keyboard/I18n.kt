@@ -1679,4 +1679,15 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Распознавание не уложилось в {0} секунд. Попробуйте модель поменьше" to "Transcription did not finish within {0} seconds. Try a smaller model",
     "Поделиться диагностикой" to "Share diagnostics",
     "Файл с журналом голосового ввода: движок, модель, время, ошибки. Без аудио и без текста расшифровок" to "A file with the voice input journal: engine, model, timings, errors. No audio and no transcript text",
+    // VoiceFlow 2.0: словарь и точная расшифровка
+    "Добавить слово" to "Add a word",
+    "Нажмите, чтобы убрать из словаря" to "Tap to remove it from the vocabulary",
+    "Например: Kubernetes, GenZ, Sufiyan" to "For example: Kubernetes, GenZ, Sufiyan",
+    "Свой словарь" to "Custom vocabulary",
+    "Слов: {0}" to "Words: {0}",
+    "Словарь VoiceFlow" to "VoiceFlow vocabulary",
+    "Словарь пуст" to "Vocabulary is empty",
+    "Слово в слово, как распознано: без чистки, без ИИ и без словаря" to "Word for word as recognised: no clean-up, no AI, no vocabulary",
+    "Термины, имена и проекты, которые ИИ должен писать точно так. Словарь не добавляет в текст того, чего вы не говорили" to "Terms, names and projects the AI must spell exactly like this. The vocabulary never adds words you did not say",
+    "Точная расшифровка" to "Exact wording",
 )

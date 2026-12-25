@@ -467,7 +467,8 @@ class VoiceFlowController(
                         EnhanceMode.ORIGINAL else EnhanceMode.from(config.enhanceMode),
                     tone = WritingTone.from(config.tone),
                     sourceLanguage = languageTag.substringBefore('-').lowercase(),
-                    targetLanguage = config.translateTo.takeIf { it.isNotBlank() }
+                    targetLanguage = config.translateTo.takeIf { it.isNotBlank() },
+                    exact = config.exactWording
                 )
                 val res = VoiceFlowCleanup.enhance(context, raw, request, AiKeys.of(settingsProvider()))
                 cleaned = res.enhanced

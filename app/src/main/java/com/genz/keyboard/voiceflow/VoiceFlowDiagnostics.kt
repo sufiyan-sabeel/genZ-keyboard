@@ -29,24 +29,28 @@ object VoiceFlowDiagnostics {
      * (а он случается и при крахе) события исчезали, и диагностика приходила пустой.
      */
     @Volatile
-    private var appContext: android.content.Context? = null
+    private var journalDir: File? = null
 
     private const val LOG_FILE = "voiceflow-journal.log"
     private const val MAX_FILE_BYTES = 256 * 1024
 
     /** Вызывается при старте сервиса и экрана настроек. Пишет отметку о запуске. */
     fun init(context: android.content.Context) {
-        val app = context.applicationContext
-        appContext = app
-        val file = File(app.filesDir, LOG_FILE)
-        // при первом запуске после обновления — начинаем новый файл
+        initAt(context.applicationContext.filesDir, appVersion(context.applicationContext))
+    }
+
+    /**
+     * Тот же код, что и в init, но с явным каталогом — так журнал проверяется юнит-тестом
+     * без Android: файл создаётся, отметка о запуске пишется, прошлые события читаются обратно.
+     */
+    internal fun initAt(dir: File, version: String) {
+        journalDir = dir
+        val file = File(dir, LOG_FILE)
         if (!file.exists()) {
             file.parentFile?.mkdirs()
             file.writeText("")
-            append("app start", "version=${appVersion(app)} android=${android.os.Build.VERSION.SDK_INT}")
-        } else {
-            append("app start", "version=${appVersion(app)}")
         }
+        append("app start", "version=$version")
         restoreFromDisk()
     }
 
@@ -64,9 +68,9 @@ object VoiceFlowDiagnostics {
         lines.addLast(line)
         while (lines.size > MAX_LINES) lines.removeFirst()
         // сразу на диск: событие должно пережить падение процесса
-        val ctx = appContext ?: return
+        val dir = journalDir ?: return
         runCatching {
-            val file = File(ctx.filesDir, LOG_FILE)
+            val file = File(dir, LOG_FILE)
             if (file.length() > MAX_FILE_BYTES) file.writeText("")
             file.appendText(line + "\n")
         }
@@ -74,10 +78,10 @@ object VoiceFlowDiagnostics {
 
     @Synchronized
     private fun restoreFromDisk() {
-        val ctx = appContext ?: return
+        val dir = journalDir ?: return
         runCatching {
             lines.clear()
-            File(ctx.filesDir, LOG_FILE).readLines().takeLast(MAX_LINES).forEach { l ->
+            File(dir, LOG_FILE).readLines().takeLast(MAX_LINES).forEach { l ->
                 if (l.isNotBlank()) lines.addLast(l)
             }
         }
@@ -92,7 +96,7 @@ object VoiceFlowDiagnostics {
 
     /** Записать журнал в файл и вернуть его — для отправки через share sheet. */
     fun writeFile(context: Context): File {
-        if (appContext == null) init(context) else restoreFromDisk()
+        if (journalDir == null) init(context) else restoreFromDisk()
         val dir = File(context.cacheDir, "diagnostics").apply { mkdirs() }
         val file = File(dir, FILE_NAME)
         val header = buildString {

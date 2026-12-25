@@ -99,8 +99,9 @@ class UserVariantsTest {
     @Test
     fun `validate requires a single letter or digit as the key`() {
         assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("ab = cd"))
-        assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("1 = 2"))
         assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("  = $"))
+        // цифра — тоже допустимая клавиша
+        assertNull(UserVariants.validate("1 = 2"))
         assertNull(UserVariants.validate("d = $"))
     }
 

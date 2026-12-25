@@ -83,4 +83,95 @@ class UserVariantsTest {
         val m = mapOf("d" to listOf("$", "₽"), "к" to listOf("ҝ"))
         assertEquals(m, UserVariants.parseSpec(UserVariants.formatSpec(m)))
     }
+
+    // --- аудит спринта 2: проверка ввода, правка, удаление символов ---
+
+    @Test
+    fun `validate rejects an empty spec`() {
+        assertEquals(UserVariants.SpecError.EMPTY, UserVariants.validate("   "))
+    }
+
+    @Test
+    fun `validate requires an equals sign`() {
+        assertEquals(UserVariants.SpecError.NO_EQUALS, UserVariants.validate("d $ ₽"))
+    }
+
+    @Test
+    fun `validate requires a single letter or digit as the key`() {
+        assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("ab = cd"))
+        assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("1 = 2"))
+        assertEquals(UserVariants.SpecError.BAD_KEY, UserVariants.validate("  = $"))
+        assertNull(UserVariants.validate("d = $"))
+    }
+
+    @Test
+    fun `validate requires at least one symbol`() {
+        assertEquals(UserVariants.SpecError.NO_SYMBOLS, UserVariants.validate("d = "))
+        assertEquals(UserVariants.SpecError.NO_SYMBOLS, UserVariants.validate("d ="))
+    }
+
+    @Test
+    fun `a valid spec passes`() {
+        assertNull(UserVariants.validate("d = $ ₽ €"))
+        assertNull(UserVariants.validate("к=кгҝ"))
+        assertNull(UserVariants.validate("e = é è"))
+    }
+
+    @Test
+    fun `upsert adds a new key and replaces an existing one`() {
+        var m = UserVariants.upsertMap(emptyMap(), "d", listOf("$", "₽"))
+        assertEquals(listOf("$", "₽"), m["d"])
+        m = UserVariants.upsertMap(m, "D", listOf("€"))
+        assertEquals(listOf("€"), m["d"])
+        assertEquals(1, m.size)
+    }
+
+    @Test
+    fun `upsert drops duplicates, blanks and anything past the cap`() {
+        val many = (1..30).map { "s$it" } + listOf(" ", "s1")
+        val m = UserVariants.upsertMap(emptyMap(), "d", many)
+        assertEquals(UserVariants.MAX_SYMBOLS, m.getValue("d").size)
+        assertFalse(m.getValue("d").contains(" "))
+    }
+
+    @Test
+    fun `upsert ignores an empty key or an empty symbol list`() {
+        assertTrue(UserVariants.upsertMap(emptyMap(), "", listOf("$")).isEmpty())
+        assertTrue(UserVariants.upsertMap(emptyMap(), "d", emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `removing one symbol keeps the rest`() {
+        val m = mapOf("d" to listOf("$", "₽", "€"))
+        assertEquals(listOf("$", "€"), UserVariants.removeSymbolMap(m, "d", "₽")["d"])
+    }
+
+    @Test
+    fun `removing the last symbol removes the key`() {
+        val m = mapOf("d" to listOf("$"))
+        assertTrue(UserVariants.removeSymbolMap(m, "d", "$").isEmpty())
+    }
+
+    @Test
+    fun `removing an unknown key or symbol changes nothing`() {
+        val m = mapOf("d" to listOf("$"))
+        assertEquals(m, UserVariants.removeSymbolMap(m, "x", "$"))
+        assertEquals(m, UserVariants.removeSymbolMap(m, "d", "?"))
+        assertEquals(m, UserVariants.removeKeyMap(m, "x"))
+    }
+
+    @Test
+    fun `emoji survive split and round trip`() {
+        assertEquals(listOf("😀", "🎉"), UserVariants.split("😀🎉"))
+        val m = UserVariants.upsertMap(emptyMap(), "d", UserVariants.split("😀 🎉"))
+        assertEquals(listOf("😀", "🎉"), m["d"])
+        assertEquals(m, UserVariants.parseSpec(UserVariants.formatSpec(m)))
+    }
+
+    @Test
+    fun `a single symbol set still produces one variant`() {
+        UserVariants.update("""{"d":["$"]}""")
+        assertEquals(listOf("$"), UserVariants.variants("d", upper = false))
+        assertEquals("$", UserVariants.primary("d"))
+    }
 }

@@ -1703,4 +1703,14 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Свои символы при удержании" to "Custom hold symbols",
     "Свои символы" to "Custom symbols",
     "Что появляется при удержании клавиши: свои наборы символов" to "What appears when you hold a key: your own symbol sets",
+    // Свои символы при удержании: правка, проверка, удаление
+    "Введите клавишу и символы, например: d = $ ₽ €" to "Enter a key and symbols, for example: d = \$ ₽ €",
+    "Вернуть стандартные символы для этой клавиши" to "Bring back the standard symbols for this key",
+    "Вернуть стандартные символы при удержании" to "Bring back the standard hold symbols",
+    "Добавьте хотя бы один символ после знака равно" to "Add at least one symbol after the equals sign",
+    "Клавиша — одна буква или цифра, например: d" to "The key is one letter or digit, for example: d",
+    "Нажмите, чтобы изменить набор" to "Tap to edit this set",
+    "Нужен знак равно: d = $ ₽ €" to "An equals sign is needed: d = \$ ₽ €",
+    "Убрать «{0}»" to "Remove “{0}”",
+    "Убрать все свои наборы" to "Remove all my sets",
 )

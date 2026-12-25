@@ -249,7 +249,8 @@ internal fun KeyView(
     // с рядом цифр цифра под буквой верхнего ряда лишняя — она и так на виду
     val noDigits = settings.showNumberRow && !numberRow && key.type == KeyType.CHARACTER && key.label.firstOrNull()?.isLetter() == true
     val hold = holdSymbol?.takeUnless { noDigits && it.length == 1 && it[0].isDigit() }
-    val variants = remember(key, upper, pluginState, hold, noDigits) {
+    val userVariants = UserVariants.map
+    val variants = remember(key, upper, pluginState, hold, noDigits, userVariants) {
         if (hold == null) key.variants(upper).let { v -> if (noDigits) v.filterNot { it.length == 1 && it[0].isDigit() } else v }
         else {
             // символ — по умолчанию (в середине), рядом только варианты самой буквы (ё, ъ, буквы с ударением)
@@ -299,7 +300,7 @@ internal fun KeyView(
         DisposableEffect(holder) { onDispose { GlassMerge.remove(holder) } }
     }
     val isChar = key.type == KeyType.CHARACTER
-    val userPrimary = remember(label) { UserVariants.primary(label) }
+    val userPrimary = remember(label, userVariants) { UserVariants.primary(label) }
     val upHint = if (isChar) remember(label, variants, hold, userPrimary) {
         hold ?: userPrimary ?: hintFor(label, variants)
     } else null

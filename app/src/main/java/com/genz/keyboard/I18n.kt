@@ -1690,4 +1690,8 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Слово в слово, как распознано: без чистки, без ИИ и без словаря" to "Word for word as recognised: no clean-up, no AI, no vocabulary",
     "Термины, имена и проекты, которые ИИ должен писать точно так. Словарь не добавляет в текст того, чего вы не говорили" to "Terms, names and projects the AI must spell exactly like this. The vocabulary never adds words you did not say",
     "Точная расшифровка" to "Exact wording",
+    // VoiceFlow 2.0: голосовая правка
+    "ИИ не ответил" to "The AI did not answer",
+    "Нет выделенного текста" to "No text is selected",
+    "Нужен ключ ИИ для голосовой правки" to "An AI key is required for voice editing",
 )

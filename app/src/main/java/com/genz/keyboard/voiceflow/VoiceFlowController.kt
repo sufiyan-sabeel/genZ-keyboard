@@ -220,6 +220,7 @@ class VoiceFlowController(
             return
         }
         if (!capture.hasPermission()) {
+            VoiceFlowDiagnostics.log("record: denied", "mic permission missing")
             phase = Phase.ERROR
             error = tr("Нужен доступ к микрофону")
             return
@@ -285,7 +286,9 @@ class VoiceFlowController(
             phase = Phase.IDLE
             return
         }
+        val bound = VoiceFlowHost.canInsert()
         val inserted = VoiceFlowHost.insert(text)
+        if (!bound) VoiceFlowDiagnostics.log("insert: no binding", "keyboard service never bound the inserter")
         VoiceFlowDiagnostics.log("insert", if (inserted) "ok chars=${text.length}" else "refused by field")
         if (!inserted) {
             // поле не приняло текст: не врём «вставлено» и не теряем расшифровку
@@ -450,6 +453,10 @@ class VoiceFlowController(
         job?.cancel()
         job = scope.launch {
             try {
+                VoiceFlowDiagnostics.log(
+                    "audio: captured",
+                    "ms=${audio.durationMs} samples=${audio.samples.size} rate=${audio.sampleRate} peak=${"%.2f".format(audio.peakLevel())}"
+                )
                 val startedAt = android.os.SystemClock.elapsedRealtime()
                 val raw = withTimeout(TRANSCRIBE_TIMEOUT_MS) {
                     e.transcribe(audio, languageTag) { p -> progress = p * 0.8f }
@@ -471,6 +478,10 @@ class VoiceFlowController(
                     exact = config.exactWording
                 )
                 val res = VoiceFlowCleanup.enhance(context, raw, request, AiKeys.of(settingsProvider()))
+                VoiceFlowDiagnostics.log(
+                    "enhance: done",
+                    "mode=${request.mode.id} exact=${request.exact} ai=${res.usedAi} changed=${res.enhanced != raw} chars=${res.enhanced.length}"
+                )
                 cleaned = res.enhanced
                 translation = res.translated
                 cleanupNote = res.note ?: res.error

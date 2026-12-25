@@ -2716,7 +2716,11 @@ class ComposeKeyboardService : InputMethodService(),
      * повторно их здесь запускать нельзя — получится двойная правка.
      */
     private fun insertDictated(text: String): Boolean {
-        val ic = currentInputConnection ?: return false
+        val ic = currentInputConnection
+        if (ic == null) {
+            com.genz.keyboard.voiceflow.VoiceFlowDiagnostics.log("insert: no input connection", "currentInputConnection is null")
+            return false
+        }
         var t = text.trim()
         if (t.isEmpty()) return false
         if (kb.shift != ShiftState.OFF && kb.language.hasCase) t = t.replaceFirstChar { it.uppercase() }

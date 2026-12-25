@@ -1,0 +1,12 @@
+{
+  "name": "GenZ Keyboard",
+  "short_name": "GenZ",
+  "description": "Material 3 Expressive Android keyboard with themes, emoji, clipboard, AI text tools and offline voice input.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

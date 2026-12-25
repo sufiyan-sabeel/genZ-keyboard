@@ -801,6 +801,14 @@ internal fun VoicePanel(
     font: FontFamily,
     spec: WavySpec
 ) {
+    // VoiceFlow — это и есть голосовая панель клавиатуры. При системном движке внутри неё
+    // работает прежнее распознавание, поэтому пользователь видит голосовой ввод в любом случае.
+    val flow = com.genz.keyboard.voiceflow.VoiceFlowHost.controller
+    if (flow != null && flow.config.enabled) {
+        com.genz.keyboard.voiceflow.VoiceFlowPanel(flow, palette, font, state.language.locale, voice, actions)
+        return
+    }
+
     val listening = voice.listening
     // вращение крутится только во время записи — в покое панель не перерисовывается каждый кадр
     val rotation = remember { Animatable(0f) }

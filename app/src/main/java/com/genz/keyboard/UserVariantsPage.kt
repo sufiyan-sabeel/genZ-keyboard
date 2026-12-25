@@ -62,8 +62,7 @@ internal fun UserVariantsPage(settings: KeyboardSettings) {
                     Icons.Rounded.Add,
                     tr("Пока пусто"),
                     tr("Свои наборы важнее каталога и плагинов: удерживайте клавишу, чтобы выбрать символ"),
-                    onClick = {},
-                    interactive = false
+                    onClick = { editing = "" }
                 )
             }
         }

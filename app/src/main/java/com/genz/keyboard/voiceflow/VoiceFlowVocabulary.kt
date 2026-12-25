@@ -26,12 +26,16 @@ object VoiceFlowVocabulary {
 
     /** Разбор текста: по одному слову на строку, `#` — комментарий, дубликаты убираются. */
     fun parse(text: String): List<String> {
-        val seen = LinkedHashSet<String>()
+        // дубликаты сравниваем без учёта регистра, но сохраняем первое написание
+        val seen = LinkedHashMap<String, String>()
         text.lineSequence().forEach { line ->
             val cut = line.substringBefore('#').trim()
-            if (isValid(cut)) seen.add(normalize(cut))
+            if (isValid(cut)) {
+                val w = normalize(cut)
+                seen.putIfAbsent(w.lowercase(), w)
+            }
         }
-        return seen.take(MAX_WORDS).toList()
+        return seen.values.take(MAX_WORDS).toList()
     }
 
     fun format(words: List<String>): String = words.filter(::isValid).map(::normalize).distinct().joinToString("\n")

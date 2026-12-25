@@ -49,7 +49,7 @@ class UserVariantsTest {
     @Test
     fun `uppercase shifts single letters only`() {
         UserVariants.update("""{"к":["ҝ","к"]}""")
-        assertEquals(listOf("К", "Ҝ", "К"), UserVariants.variants("к", upper = true).map { it })
+        assertEquals(listOf("К", "Ҝ", "К"), UserVariants.variants("к", upper = true) ?: emptyList())
     }
 
     @Test

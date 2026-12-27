@@ -74,7 +74,8 @@ object NaturalDictation {
             t = Regex("(?<![\\p{L}\\p{N}-])$f(?![\\p{L}\\p{N}-])\\s*,?", RegexOption.IGNORE_CASE)
                 .replace(t, " ")
         }
-        return dropRepeats(t).replace(Regex("\\s+"), " ")
+        // только пробелы и табы: перевод строки — это абзац, его терять нельзя
+        return dropRepeats(t).replace(Regex("[\\t ]+"), " ")
     }
 
     /**

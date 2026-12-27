@@ -1716,4 +1716,14 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     // Естественная диктовка (идея из PixelBoard)
     "Естественная пунктуация" to "Natural punctuation",
     "Заглавная в начале предложения и точка в конце. Слова-паразиты убираются всегда" to "Capital letter at the start of a sentence and a full stop at the end. Filler words are always removed",
+    // Режимы записи VoiceFlow 2.1
+    "{0} · пауза" to "{0} · paused",
+    "Держать" to "Hold",
+    "Замок" to "Lock",
+    "Нажал-отпустил" to "Tap to toggle",
+    "Нажал-отпустил — обычная запись. Держать — запись идёт, пока палец на кнопке. Замок — запись не прерывается, пока не нажмёшь «Готово»" to "Tap to toggle — the usual recording. Hold — records while your finger is on the button. Lock — keeps recording until you press Done",
+    "Пауза" to "Pause",
+    "Продолжить" to "Resume",
+    "Режим записи" to "Recording mode",
+    "Слушаю…" to "Listening…",
 )

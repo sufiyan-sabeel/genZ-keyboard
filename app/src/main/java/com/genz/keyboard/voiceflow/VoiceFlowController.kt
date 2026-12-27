@@ -138,6 +138,24 @@ class VoiceFlowController(
     }
 
     val recording: Boolean get() = phase == Phase.RECORDING
+
+    /** Запись стоит на паузе: микрофон открыт, но в запись ничего не идёт. */
+    val paused: Boolean get() = capture.paused
+
+    /** Пауза и продолжение — только во время записи. */
+    fun pause() {
+        if (phase != Phase.RECORDING) return
+        capture.paused = true
+        status = tr("Пауза")
+        VoiceFlowDiagnostics.log("record: paused", "ms=${capture.elapsedMs}")
+    }
+
+    fun resume() {
+        if (phase != Phase.RECORDING) return
+        capture.paused = false
+        status = tr("Слушаю…")
+        VoiceFlowDiagnostics.log("record: resumed", "ms=${capture.elapsedMs}")
+    }
     val busy: Boolean get() = phase == Phase.TRANSCRIBING || phase == Phase.CLEANING
     val canUndo: Boolean get() = lastInsertedText.isNotEmpty()
 

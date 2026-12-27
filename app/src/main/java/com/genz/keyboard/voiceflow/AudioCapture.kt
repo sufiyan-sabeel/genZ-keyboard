@@ -8,6 +8,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -41,6 +42,10 @@ class AudioCapture(private val context: Context) {
     var elapsedMs by mutableLongStateOf(0L)
         private set
 
+    /** Пауза: микрофон остаётся открытым, но новые куски в запись не попадают. */
+    var paused by mutableStateOf(false)
+        private set
+
     private var recorder: AudioRecord? = null
     private var job: Job? = null
     private val chunks = ArrayList<ShortArray>()
@@ -60,6 +65,7 @@ class AudioCapture(private val context: Context) {
         if (!hasPermission()) return false
         synchronized(chunks) { chunks.clear() }
         readFailed = false
+        paused = false
         level = 0f
         elapsedMs = 0L
 
@@ -99,6 +105,11 @@ class AudioCapture(private val context: Context) {
                     continue
                 }
                 val chunk = buffer.copyOf(n)
+                if (paused) {
+                    // на паузе микрофон читаем, но в запись не пишем и время не идёт
+                    level = 0f
+                    continue
+                }
                 synchronized(chunks) { chunks.add(chunk) }
                 total += n
                 level = rms(chunk)

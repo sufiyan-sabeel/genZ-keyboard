@@ -223,6 +223,18 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     }
 
     SettingsSection(tr("Улучшение текста")) {
+        ChoiceItem(
+            Icons.Rounded.Mic,
+            tr("Режим записи"),
+            tr("Нажал-отпустил — обычная запись. Держать — запись идёт, пока палец на кнопке. Замок — запись не прерывается, пока не нажмёшь «Готово»"),
+            listOf(
+                RecordingMode.TAP.id to tr("Нажал-отпустил"),
+                RecordingMode.HOLD.id to tr("Держать"),
+                RecordingMode.LOCK.id to tr("Замок")
+            ),
+            RecordingMode.from(cfg.recordingMode).id
+        ) { id -> save(cfg.copy(recordingMode = id)) }
+
         ToggleItem(
             Icons.Rounded.TextFields,
             tr("Естественная пунктуация"),

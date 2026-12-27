@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -128,6 +133,8 @@ private fun RecorderBody(
     val busy = flow.busy
     val recording = flow.recording
 
+    val mode = RecordingMode.from(flow.config.recordingMode)
+    val locked = mode == RecordingMode.LOCK && recording
     Box(
         modifier = Modifier
             .size(96.dp)
@@ -138,22 +145,53 @@ private fun RecorderBody(
             }
             .clip(RoundedCornerShape(50))
             .background(if (recording) palette.accent else palette.func)
-            .clickable {
-                when {
-                    busy -> flow.cancel()
-                    recording -> flow.stopAndTranscribe()
-                    else -> flow.start(languageTag)
+            .then(
+                if (mode == RecordingMode.HOLD) {
+                    // «держи и говори»: запись идёт, пока палец на кнопке
+                    Modifier.pointerInput(flow, languageTag) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            when (RecordingGesture.onHoldStart(mode, flow.recording)) {
+                                RecordingGesture.Action.START -> flow.start(languageTag)
+                                else -> {}
+                            }
+                            val up = waitForUpOrCancellation()
+                            when (RecordingGesture.onRelease(mode, flow.recording)) {
+                                RecordingGesture.Action.STOP -> flow.stopAndTranscribe()
+                                else -> {}
+                            }
+                            up?.consume()
+                        }
+                    }
+                } else {
+                    Modifier.clickable {
+                        when {
+                            flow.busy -> flow.cancel()
+                            flow.paused -> flow.resume()
+                            recording -> flow.stopAndTranscribe()
+                            else -> flow.start(languageTag)
+                        }
+                    }
                 }
-            },
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = when {
                 busy -> Icons.Outlined.Close
+                recording && flow.paused -> Icons.Outlined.PlayArrow
                 recording -> Icons.Outlined.Stop
                 else -> Icons.Outlined.Mic
             },
-            contentDescription = null,
+            contentDescription = tr(
+                when {
+                    busy -> "Отменить"
+                    recording && flow.paused -> "Продолжить запись"
+                    recording -> "Закончить запись"
+                    else -> "Начать запись"
+                }
+            ),
             tint = if (recording) palette.onAccent else palette.onFunc,
             modifier = Modifier.size(40.dp)
         )
@@ -180,7 +218,7 @@ private fun RecorderBody(
     Text(
         when {
             busy -> tr("{0}%", (flow.progress * 100).toInt())
-            recording -> formatDuration(flow.capture.elapsedMs)
+            recording -> if (flow.paused) tr("{0} · пауза", formatDuration(flow.capture.elapsedMs)) else formatDuration(flow.capture.elapsedMs)
             else -> ""
         },
         color = if (recording) palette.accent else palette.muted,
@@ -204,6 +242,11 @@ private fun RecorderBody(
         when {
             recording -> {
                 PillButton(tr("Готово"), palette.accent, palette.onAccent, font) { flow.stopAndTranscribe() }
+                if (flow.paused) {
+                    PillButton(tr("Продолжить"), palette.func, palette.onFunc, font) { flow.resume() }
+                } else {
+                    PillButton(tr("Пауза"), palette.func, palette.onFunc, font) { flow.pause() }
+                }
                 PillButton(tr("Отмена"), palette.func, palette.onFunc, font) { flow.cancel() }
             }
             busy -> PillButton(tr("Отмена"), palette.func, palette.onFunc, font) { flow.cancel() }

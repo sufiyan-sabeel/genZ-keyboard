@@ -122,7 +122,7 @@ object NaturalDictation {
         var t = text
         for (u in UNDO) {
             val re = Regex("(?<![\\p{L}])${Regex.escape(u)}(?![\\p{L}])[.!?]?", RegexOption.IGNORE_CASE)
-            val m = re.findFirst(t) ?: continue
+            val m = re.find(t) ?: continue
             val before = t.substring(0, m.range.first).trimEnd()
             val after = t.substring(m.range.last + 1).trimStart()
             val cut = before.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'))

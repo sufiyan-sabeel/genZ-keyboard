@@ -224,7 +224,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
     SettingsSection(tr("Улучшение текста")) {
         ToggleItem(
-            Icons.Rounded.FormatSize,
+            Icons.Rounded.TextFields,
             tr("Естественная пунктуация"),
             tr("Заглавная в начале предложения и точка в конце. Слова-паразиты убираются всегда"),
             cfg.naturalPunctuation

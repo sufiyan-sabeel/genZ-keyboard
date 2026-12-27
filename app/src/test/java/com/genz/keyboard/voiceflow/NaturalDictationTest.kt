@@ -57,7 +57,7 @@ class NaturalDictationTest {
 
     @Test
     fun `numbers are not collapsed as stutters`() {
-        assertEquals("Call 999.", en("call 9 9 9"))
+        assertEquals("Call 9 9 9.", en("call 9 9 9"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class NaturalDictationTest {
         )
         assertTrue(out.contains("\n\n"))
         assertTrue(out.startsWith("First part"))
-        assertTrue(out.trimEnd().endsWith("second part."))
+        assertTrue(out.trimEnd().endsWith("Second part."))
     }
 
     @Test

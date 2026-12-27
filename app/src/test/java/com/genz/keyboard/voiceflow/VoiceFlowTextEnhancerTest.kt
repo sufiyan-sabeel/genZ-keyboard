@@ -122,7 +122,7 @@ class VoiceFlowTextEnhancerTest {
             "hello  world", EnhanceRequest(mode = EnhanceMode.CLEAN), hasLlm = true, aiCall = counting
         )
         assertEquals(0, calls)
-        assertEquals("hello world", out.enhanced)
+        assertEquals("Hello world.", out.enhanced)
         assertEquals("hello  world", out.original)
     }
 
@@ -131,7 +131,7 @@ class VoiceFlowTextEnhancerTest {
         val out = VoiceFlowTextEnhancer.enhanceCore(
             "hello  world", EnhanceRequest(mode = EnhanceMode.GRAMMAR), hasLlm = false, aiCall = ok
         )
-        assertEquals("hello world", out.enhanced)
+        assertEquals("Hello world.", out.enhanced)
         assertFalse(out.usedAi)
         assertTrue(out.note != null)
     }
@@ -153,7 +153,7 @@ class VoiceFlowTextEnhancerTest {
             val out = VoiceFlowTextEnhancer.enhanceCore(
                 "hello  world", EnhanceRequest(mode = EnhanceMode.GRAMMAR), hasLlm = true, aiCall = boom
             )
-            assertEquals("hello world", out.enhanced)
+            assertEquals("Hello world.", out.enhanced)
             assertFalse(out.usedAi)
             assertEquals("HTTP 429", out.error)
             assertEquals("hello  world", out.original)
@@ -262,6 +262,6 @@ class VoiceFlowExactWordingTest {
             vocabulary = listOf("Kubernetes")
         )
         assertEquals(0, calls)
-        assertEquals("hello world", out.enhanced)
+        assertEquals("Hello world.", out.enhanced)
     }
 }

@@ -77,19 +77,29 @@ object NaturalDictation {
         return dropRepeats(t).replace(Regex("\\s+"), " ")
     }
 
-    /** «я я пошёл» → «я пошёл»; «в магазин в магазин» → «в магазин». */
+    /**
+     * «я я пошёл» → «я пошёл»; «go to the shop go to the shop» → «go to the shop».
+     * Ищем самый длинный повтор подряд и убираем вторую копию. Числа не трогаем.
+     */
     fun dropRepeats(text: String): String {
         val w = text.split(' ').filter { it.isNotEmpty() }.toMutableList()
         fun key(s: String) = s.trim(',', '.', '!', '?', ';', ':', '\n').lowercase()
         var i = 0
         while (i < w.size) {
-            if (i + 3 < w.size && key(w[i]) == key(w[i + 2]) && key(w[i + 1]) == key(w[i + 3]) && key(w[i]).isNotEmpty()) {
-                w.removeAt(i); w.removeAt(i); continue
+            var removed = false
+            val maxLen = (w.size - i) / 2
+            for (n in maxLen downTo 1) {
+                val first = (0 until n).map { key(w[i + it]) }
+                if (first.any { it.isEmpty() }) continue
+                val second = (0 until n).map { key(w[i + n + it]) }
+                if (first != second) continue
+                // одинаковые числа — это число, а не заикание: «9 9 9» остаётся
+                if (first.all { it.all { c -> c.isDigit() } }) continue
+                repeat(n) { w.removeAt(i + n) }
+                removed = true
+                break
             }
-            if (i + 1 < w.size && key(w[i]).isNotEmpty() && key(w[i]) == key(w[i + 1]) && !key(w[i]).all { it.isDigit() }) {
-                w.removeAt(i); continue
-            }
-            i++
+            if (!removed) i++
         }
         return w.joinToString(" ")
     }
@@ -107,18 +117,17 @@ object NaturalDictation {
         return t
     }
 
-    /** «…фраза. отмени это» → «…». Если до «отмени» ничего нет — оставляем как было. */
+    /** «…фраза. отмени это» → «…». Если до «отмени» ничего нет — остаётся пусто. */
     private fun applyUndo(text: String): String {
         var t = text
         for (u in UNDO) {
             val re = Regex("(?<![\\p{L}])${Regex.escape(u)}(?![\\p{L}])[.!?]?", RegexOption.IGNORE_CASE)
-            t = re.replace(t) { m ->
-                val before = t.substring(0, m.range.first).trimEnd()
-                val cut = before.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'))
-                val kept = if (cut >= 0) before.substring(0, cut + 1).trimEnd() else before
-                // если предложение было одно — убираем его целиком
-                if (cut < 0) "\u0000" else kept
-            }.replace("\u0000", "")
+            val m = re.findFirst(t) ?: continue
+            val before = t.substring(0, m.range.first).trimEnd()
+            val after = t.substring(m.range.last + 1).trimStart()
+            val cut = before.lastIndexOfAny(charArrayOf('.', '!', '?', '\n'))
+            val kept = if (cut >= 0) before.substring(0, cut + 1).trimEnd() else ""
+            t = listOf(kept, after).filter { it.isNotBlank() }.joinToString(" ")
         }
         return t
     }

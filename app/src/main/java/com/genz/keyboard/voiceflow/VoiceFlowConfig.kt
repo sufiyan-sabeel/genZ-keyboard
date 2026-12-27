@@ -61,6 +61,8 @@ data class VoiceFlowConfig(
     val translateTo: String = "",
     /** Точная расшифровка: слово в слово, без чистки и без ИИ. */
     val exactWording: Boolean = false,
+    /** Естественная диктовка: заглавные в начале предложений и точка в конце. */
+    val naturalPunctuation: Boolean = true,
     val cleanup: CleanupMode = CleanupMode.LOCAL,
     /** Голосовые команды («новая строка», «точка») — по умолчанию включены. */
     val commands: Boolean = true,
@@ -119,6 +121,7 @@ object VoiceFlowPrefs {
             tone = p.getString("tone", WritingTone.NEUTRAL.id) ?: WritingTone.NEUTRAL.id,
             translateTo = p.getString("translate_to", "") ?: "",
             exactWording = p.getBoolean("exact_wording", false),
+            naturalPunctuation = p.getBoolean("natural_punctuation", true),
             cleanup = CleanupMode.from(p.getString("cleanup", null)),
             commands = p.getBoolean("commands", true),
             keepHistory = p.getBoolean("history", false),
@@ -138,6 +141,7 @@ object VoiceFlowPrefs {
             .putString("tone", cfg.tone)
             .putString("translate_to", cfg.translateTo)
             .putBoolean("exact_wording", cfg.exactWording)
+            .putBoolean("natural_punctuation", cfg.naturalPunctuation)
             .putString("cleanup", cfg.cleanup.id)
             .putBoolean("commands", cfg.commands)
             .putBoolean("history", cfg.keepHistory)

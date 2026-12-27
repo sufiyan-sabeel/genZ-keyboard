@@ -53,7 +53,9 @@ data class EnhanceRequest(
     /** Язык перевода; null — не переводить. */
     val targetLanguage: String? = null,
     /** Точная расшифровка: ни чистка, ни ИИ текст не меняют. */
-    val exact: Boolean = false
+    val exact: Boolean = false,
+    /** Заглавные и точка в конце — «естественная» диктовка. */
+    val naturalPunctuation: Boolean = true
 ) {
     val wantsTranslation: Boolean get() = !targetLanguage.isNullOrBlank() && targetLanguage != sourceLanguage
 }
@@ -184,7 +186,15 @@ object VoiceFlowTextEnhancer {
 
         // Точная расшифровка: ни чистка, ни ИИ текст не меняют — слово в слово, как распознано.
         val local = if (request.exact) text
-        else LocalSpeechClean.clean(text, request.sourceLanguage).ifBlank { text }
+        else NaturalDictation.apply(
+            LocalSpeechClean.clean(text, request.sourceLanguage).ifBlank { text },
+            request.sourceLanguage,
+            NaturalDictation.Options(
+                fillers = true,
+                autoPunctuation = request.naturalPunctuation,
+                spokenSymbols = false
+            )
+        ).ifBlank { text }
 
         if (request.exact && !request.wantsTranslation) {
             return EnhanceResult(original = text, enhanced = text)

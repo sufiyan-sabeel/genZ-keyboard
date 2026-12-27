@@ -1713,4 +1713,7 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Нужен знак равно: d = $ ₽ €" to "An equals sign is needed: d = \$ ₽ €",
     "Убрать «{0}»" to "Remove “{0}”",
     "Убрать все свои наборы" to "Remove all my sets",
+    // Естественная диктовка (идея из PixelBoard)
+    "Естественная пунктуация" to "Natural punctuation",
+    "Заглавная в начале предложения и точка в конце. Слова-паразиты убираются всегда" to "Capital letter at the start of a sentence and a full stop at the end. Filler words are always removed",
 )

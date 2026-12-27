@@ -475,7 +475,8 @@ class VoiceFlowController(
                     tone = WritingTone.from(config.tone),
                     sourceLanguage = languageTag.substringBefore('-').lowercase(),
                     targetLanguage = config.translateTo.takeIf { it.isNotBlank() },
-                    exact = config.exactWording
+                    exact = config.exactWording,
+                    naturalPunctuation = config.naturalPunctuation
                 )
                 val res = VoiceFlowCleanup.enhance(context, raw, request, AiKeys.of(settingsProvider()))
                 VoiceFlowDiagnostics.log(

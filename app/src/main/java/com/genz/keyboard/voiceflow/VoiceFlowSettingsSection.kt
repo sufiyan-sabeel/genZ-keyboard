@@ -224,6 +224,12 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
 
     SettingsSection(tr("Улучшение текста")) {
         ToggleItem(
+            Icons.Rounded.FormatSize,
+            tr("Естественная пунктуация"),
+            tr("Заглавная в начале предложения и точка в конце. Слова-паразиты убираются всегда"),
+            cfg.naturalPunctuation
+        ) { on -> save(cfg.copy(naturalPunctuation = on)) }
+        ToggleItem(
             Icons.Rounded.TextFields,
             tr("Точная расшифровка"),
             tr("Слово в слово, как распознано: без чистки, без ИИ и без словаря"),

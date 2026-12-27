@@ -44,7 +44,6 @@ class AudioCapture(private val context: Context) {
 
     /** Пауза: микрофон остаётся открытым, но новые куски в запись не попадают. */
     var paused by mutableStateOf(false)
-        private set
 
     private var recorder: AudioRecord? = null
     private var job: Job? = null

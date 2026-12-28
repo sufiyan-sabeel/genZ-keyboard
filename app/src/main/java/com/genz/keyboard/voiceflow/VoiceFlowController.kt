@@ -490,14 +490,16 @@ class VoiceFlowController(
                 phase = Phase.CLEANING
                 status = tr("Привожу текст в порядок…")
                 // режим и тон берутся из настроек; приватность может понизить режим до чистки
+                val preset = RamblerPreset.resolve(config)
                 val request = EnhanceRequest(
                     mode = if (VoiceFlowPrivacy.effectiveCleanup(privacy, config.cleanup) == CleanupMode.OFF)
                         EnhanceMode.ORIGINAL else EnhanceMode.from(config.enhanceMode),
                     tone = WritingTone.from(config.tone),
                     sourceLanguage = languageTag.substringBefore('-').lowercase(),
                     targetLanguage = config.translateTo.takeIf { it.isNotBlank() },
-                    exact = config.exactWording,
-                    naturalPunctuation = config.naturalPunctuation
+                    exact = preset.exact,
+                    naturalPunctuation = preset.naturalPunctuation,
+                    spokenPunctuation = preset.spokenPunctuation
                 )
                 val res = VoiceFlowCleanup.enhance(context, raw, request, AiKeys.of(settingsProvider()))
                 VoiceFlowDiagnostics.log(

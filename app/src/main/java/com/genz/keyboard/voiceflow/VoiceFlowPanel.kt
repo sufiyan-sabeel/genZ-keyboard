@@ -122,6 +122,16 @@ internal fun VoiceFlowPanel(
                 fontSize = 15.sp
             )
             Spacer(Modifier.width(8.dp))
+            if (flow.config.ramblerMode) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr("Rambler"),
+                    color = palette.accent,
+                    fontFamily = font,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp
+                )
+            }
             Text(
                 flow.engineLabel.ifEmpty { tr("Голос") },
                 color = palette.muted,

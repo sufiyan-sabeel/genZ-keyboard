@@ -55,7 +55,9 @@ data class EnhanceRequest(
     /** Точная расшифровка: ни чистка, ни ИИ текст не меняют. */
     val exact: Boolean = false,
     /** Заглавные и точка в конце — «естественная» диктовка. */
-    val naturalPunctuation: Boolean = true
+    val naturalPunctuation: Boolean = true,
+    /** Понимать сказанные вслух «точка», «comma», «new paragraph». */
+    val spokenPunctuation: Boolean = false
 ) {
     val wantsTranslation: Boolean get() = !targetLanguage.isNullOrBlank() && targetLanguage != sourceLanguage
 }
@@ -192,7 +194,7 @@ object VoiceFlowTextEnhancer {
             NaturalDictation.Options(
                 fillers = true,
                 autoPunctuation = request.naturalPunctuation,
-                spokenSymbols = false
+                spokenSymbols = request.spokenPunctuation
             )
         ).ifBlank { text }
 

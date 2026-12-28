@@ -65,6 +65,10 @@ data class VoiceFlowConfig(
     val naturalPunctuation: Boolean = true,
     /** Как ведёт себя кнопка микрофона: нажал-отпустил, держать или запись с замком. */
     val recordingMode: String = RecordingMode.TAP.id,
+    /** Пресет «Rambler»: естественная диктовка поверх существующих настроек. */
+    val ramblerMode: Boolean = false,
+    /** Понимать сказанные вслух «точка», «comma», «new paragraph». */
+    val spokenPunctuation: Boolean = false,
     val cleanup: CleanupMode = CleanupMode.LOCAL,
     /** Голосовые команды («новая строка», «точка») — по умолчанию включены. */
     val commands: Boolean = true,
@@ -132,6 +136,8 @@ object VoiceFlowPrefs {
             exactWording = p.getBoolean("exact_wording", false),
             naturalPunctuation = p.getBoolean("natural_punctuation", true),
             recordingMode = p.getString("recording_mode", RecordingMode.TAP.id) ?: RecordingMode.TAP.id,
+            ramblerMode = p.getBoolean("rambler_mode", false),
+            spokenPunctuation = p.getBoolean("spoken_punctuation", false),
             cleanup = CleanupMode.from(p.getString("cleanup", null)),
             commands = p.getBoolean("commands", true),
             keepHistory = p.getBoolean("history", false),
@@ -153,6 +159,8 @@ object VoiceFlowPrefs {
             .putBoolean("exact_wording", cfg.exactWording)
             .putBoolean("natural_punctuation", cfg.naturalPunctuation)
             .putString("recording_mode", cfg.recordingMode)
+            .putBoolean("rambler_mode", cfg.ramblerMode)
+            .putBoolean("spoken_punctuation", cfg.spokenPunctuation)
             .putString("cleanup", cfg.cleanup.id)
             .putBoolean("commands", cfg.commands)
             .putBoolean("history", cfg.keepHistory)

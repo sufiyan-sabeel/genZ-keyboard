@@ -19,8 +19,8 @@ android {
         applicationId = "com.genz.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.1.0-beta.4"
+        versionCode = 17
+        versionName = "1.1.0-beta.5"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -98,7 +98,7 @@ android {
             signingConfig = signingConfigs.findByName("persistentTest") ?: signingConfigs.getByName("debug")
             // Отдельный package для тестовых сборок: ставится рядом с продовой клавиатурой и с
             // прошлыми бетами, не задевая их данные и не требуя удаления.
-            applicationIdSuffix = ".beta4"
+            applicationIdSuffix = ".beta5"
             versionNameSuffix = "-debug"
             isDebuggable = true
         }

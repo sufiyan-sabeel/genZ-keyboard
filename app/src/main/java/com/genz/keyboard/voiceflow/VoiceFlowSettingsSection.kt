@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Translate
@@ -223,6 +224,20 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
     }
 
     SettingsSection(tr("Улучшение текста")) {
+        ToggleItem(
+            Icons.Rounded.AutoAwesome,
+            tr("Режим Rambler"),
+            tr("Естественная диктовка одним переключателем: чистка, заглавные и точка, самокоррекция. Точная расшифровка при этом выключается, а ручные настройки возвращаются, когда режим выключат"),
+            cfg.ramblerMode
+        ) { on -> save(cfg.copy(ramblerMode = on)) }
+
+        ToggleItem(
+            Icons.Rounded.RecordVoiceOver,
+            tr("Знаки препинания голосом"),
+            tr("Сказанные «точка», «запятая», «вопросительный знак» и «новый абзац» превращаются в знаки. Выключено по умолчанию: «the period is long» — это слова"),
+            cfg.spokenPunctuation
+        ) { on -> save(cfg.copy(spokenPunctuation = on)) }
+
         ChoiceItem(
             Icons.Rounded.Mic,
             tr("Режим записи"),

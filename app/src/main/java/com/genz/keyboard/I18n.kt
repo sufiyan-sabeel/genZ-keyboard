@@ -1744,4 +1744,10 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Скажите «сделай короче» — и я поправлю выделенный текст" to "Say 'make it shorter' and the selected text is edited",
     "Смешивайте языки" to "Mix and match languages",
     "Уберу лишнее" to "Tidy up automatically",
+    // Режим Rambler
+    "Rambler" to "Rambler",
+    "Естественная диктовка одним переключателем: чистка, заглавные и точка, самокоррекция. Точная расшифровка при этом выключается, а ручные настройки возвращаются, когда режим выключат" to "Natural dictation in one switch: clean-up, capitals and full stop, self-correction. Exact wording is turned off while the mode is on, and your manual settings come back when you turn it off",
+    "Знаки препинания голосом" to "Spoken punctuation",
+    "Режим Rambler" to "Rambler Mode",
+    "Сказанные «точка», «запятая», «вопросительный знак» и «новый абзац» превращаются в знаки. Выключено по умолчанию: «the period is long» — это слова" to "Saying 'period', 'comma', 'question mark' and 'new paragraph' turns into the symbol. Off by default: 'the period is long' is a sentence, not a sign",
 )

@@ -338,6 +338,8 @@ data class KeyboardSettings(
     val pinnedTools: Boolean = false,
     /** Что по удержанию буквы: VARIANTS — варианты буквы и символы (как раньше), SYMBOLS — символ с того же места на «?123», как в Gboard. */
     val holdMode: String = "VARIANTS",
+    /** Свои символы при удержании: «к → кгҝ; d → $₽€», см. [UserVariants]. */
+    val keyVariants: String = "",
     /** В альбомной ориентации клавиатура делится на две половины — до букв легко дотянуться большими пальцами. */
     val landscapeSplit: Boolean = true,
     /** Размер клавиатуры в альбомной: 1 — как подобрано под экран. */
@@ -629,6 +631,7 @@ object KeyboardPrefs {
             toolsButton = p.getBoolean("tools_button", true),
             pinnedTools = p.getBoolean("pinned_tools", false),
             holdMode = p.getString("hold_mode", "VARIANTS") ?: "VARIANTS",
+            keyVariants = (p.getString(UserVariants.PREF, "") ?: "").also { UserVariants.update(it) },
             landscapeSplit = p.getBoolean("landscape_split", true),
             landscapeScale = p.getFloat("landscape_scale", 1f).coerceIn(0.7f, 1.8f),
             langLayouts = p.getString("lang_layouts", "") ?: "",
@@ -682,7 +685,7 @@ object KeyboardPrefs {
         listOf(
             "theme_mode", "accent_shape_preset", "haptic_mode", "font_style", "color_source", "one_handed", "space_swipe",
             "eco_when", "globe_long_press", "tools_long_press", "window_blur", "hold_mode", "ai_provider", "space_long_action", "languages", "auto_correct_strength", "translate_target", "gemini_model", "anthropic_model", "openai_model", "groq_model", "openrouter_model", "toolbar_order", "toolbar_hidden", "user_layouts",
-            "space_left_key", "space_right_key", "sound_style", "emoji_style", "clipboard_keep", "app_language", "design_style", "shape_amount", "skin_options", "anim_press", "anim_popup", "anim_panel", "custom_anims", "lang_layouts"
+            "space_left_key", "space_right_key", "sound_style", "emoji_style", "clipboard_keep", "app_language", "design_style", "shape_amount", "skin_options", "anim_press", "anim_popup", "anim_panel", "custom_anims", "lang_layouts", UserVariants.PREF
         ).forEach { put(it, 's') }
     }
 

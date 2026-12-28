@@ -38,6 +38,15 @@ object NaturalDictation {
         "comma" to ",", "запятая" to ","
     )
 
+    /**
+     * «… No, actually, …» — человек поправил себя. Всё до маркера — оговорка, её место в корзине.
+     * Маркер ищется только в начале предложения, иначе «actually» посреди фразы ломало бы текст.
+     */
+    private val SELF_CORRECTION = listOf(
+        "no, actually,", "no actually", "no, i meant", "no i meant", "sorry, i meant", "sorry i meant",
+        "нет, точнее", "нет точнее", "вернее,", "точнее,", "то есть,", "прости, я имел в виду"
+    )
+
     /** «отмени это» / «scratch that» убирает предыдущее предложение. */
     private val UNDO = listOf("scratch that", "delete that", "отмени это", "удали это")
 
@@ -54,6 +63,7 @@ object NaturalDictation {
         if (options.spokenSymbols) t = spokenSymbols(t)
         if (options.fillers) t = dropFillers(t, lang)
         t = applyUndo(t)
+        if (options.fillers) t = applySelfCorrection(t)
 
         t = t.replace(Regex("[\\t ]+"), " ")
             .replace(Regex(" *\\n *"), "\n")
@@ -131,6 +141,24 @@ object NaturalDictation {
             t = listOf(kept, after).filter { it.isNotBlank() }.joinToString(" ")
         }
         return t
+    }
+
+    /**
+     * «Go to school tomorrow. No, actually, go on Monday.» → «go on Monday.»
+     * Работает только когда маркер стоит в начале предложения — иначе это обычное слово.
+     */
+    fun applySelfCorrection(text: String): String {
+        var best = -1
+        for (m in SELF_CORRECTION) {
+            val re = Regex("(?:^|[.!?]\\s+)" + Regex.escape(m) + "\\s*", RegexOption.IGNORE_CASE)
+            val hit = re.findFirst(text) ?: continue
+            val cut = hit.range.last + 1
+            if (cut in 1 until text.length && cut > best) best = cut
+        }
+        if (best <= 0) return text
+        val kept = text.substring(best).trimStart(' ', ',', '.')
+        // если после маркера ничего нет — оставляем как было: лучше ничего не потерять
+        return kept.ifBlank { text }
     }
 
     private fun capitalizeSentences(text: String): String {

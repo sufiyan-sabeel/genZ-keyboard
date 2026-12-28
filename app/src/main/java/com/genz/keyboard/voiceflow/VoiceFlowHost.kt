@@ -31,6 +31,8 @@ object VoiceFlowHost {
     fun unbind() {
         inserter = null
         commander = null
+        selector = null
+        replacer = null
     }
 
     /** true — текст действительно попал в поле. */
@@ -42,6 +44,23 @@ object VoiceFlowHost {
 
     /** Есть ли живое поле ввода прямо сейчас. */
     fun canInsert(): Boolean = inserter != null
+
+    /** Выделенный текст в поле — для голосовой правки. Пустая строка, если ничего не выделено. */
+    @Volatile
+    private var selector: (() -> String)? = null
+
+    /** Заменить выделение. true — текст действительно заменился. */
+    @Volatile
+    private var replacer: ((String) -> Boolean)? = null
+
+    fun bindSelection(select: () -> String, replace: (String) -> Boolean) {
+        selector = select
+        replacer = replace
+    }
+
+    fun selection(): String = selector?.invoke().orEmpty()
+
+    fun replaceSelection(text: String): Boolean = replacer?.invoke(text) ?: false
 
     fun attach(controller: VoiceFlowController) {
         this.controller = controller

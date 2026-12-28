@@ -1726,4 +1726,13 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Продолжить" to "Resume",
     "Режим записи" to "Recording mode",
     "Слушаю…" to "Listening…",
+    // Голосовая правка выделенного текста
+    "Выделение изменилось — выделите текст заново" to "The selection changed — select the text again",
+    "Выделите текст в поле, потом вернитесь сюда — подскажите, что с ним сделать" to "Select the text in the field, then come back here and say what to do with it",
+    "Голосовая правка выделенного текста" to "Voice edit the selected text",
+    "Грамматика" to "Grammar",
+    "Заменить" to "Replace",
+    "Привожу в порядок…" to "Polishing…",
+    "Список" to "List",
+    "Суть" to "Summary",
 )

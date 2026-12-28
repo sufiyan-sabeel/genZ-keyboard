@@ -2695,6 +2695,10 @@ class ComposeKeyboardService : InputMethodService(),
             insert = { text -> insertDictated(text) },
             command = { action -> runVoiceCommand(action) }
         )
+        com.genz.keyboard.voiceflow.VoiceFlowHost.bindSelection(
+            select = { runCatching { currentInputConnection?.getSelectedText(0)?.toString() }.getOrNull().orEmpty() },
+            replace = { text -> replaceSelected(text) }
+        )
         com.genz.keyboard.voiceflow.VoiceFlowHost.controller?.let {
             voiceFlow = it
             return it
@@ -2715,6 +2719,22 @@ class ComposeKeyboardService : InputMethodService(),
      * Текст от VoiceFlow вставляется как есть: чистка и команды уже отработали в контроллере,
      * повторно их здесь запускать нельзя — получится двойная правка.
      */
+    /**
+     * Заменить выделенный текст. Поле само решает, что было выделено, поэтому перед заменой
+     * проверяем, что выделение ещё на месте: иначе можно переписать не то, что видел пользователь.
+     */
+    private fun replaceSelected(text: String): Boolean {
+        val ic = currentInputConnection ?: return false
+        val sel = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
+        if (sel.isNullOrEmpty()) {
+            com.genz.keyboard.voiceflow.VoiceFlowDiagnostics.log("edit: no selection", "selection vanished before replace")
+            return false
+        }
+        val ok = runCatching { ic.commitText(text, 1) }.isSuccess
+        com.genz.keyboard.voiceflow.VoiceFlowDiagnostics.log("edit: replace", if (ok) "ok chars=${text.length}" else "failed")
+        return ok
+    }
+
     private fun insertDictated(text: String): Boolean {
         val ic = currentInputConnection
         if (ic == null) {

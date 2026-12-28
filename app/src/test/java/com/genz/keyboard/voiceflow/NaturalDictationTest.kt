@@ -157,3 +157,52 @@ class NaturalDictationTest {
         assertEquals("Hey i think so.", res.enhanced)
     }
 }
+
+/** Самокоррекция: «No, actually, …» перекрывает сказанное раньше. */
+class SelfCorrectionTest {
+
+    private fun en(t: String) = NaturalDictation.apply(t, "en")
+
+    @Test
+    fun `the example from the brief keeps only the corrected sentence`() {
+        val out = en("Go to school tomorrow. No, actually, go on Monday.")
+        assertEquals("Go on Monday.", out)
+    }
+
+    @Test
+    fun `a self-correction at the very start keeps the rest`() {
+        assertEquals("Go on Monday.", en("No, actually, go on Monday."))
+    }
+
+    @Test
+    fun `i meant works too`() {
+        assertEquals("Send it to Priya.", en("Send it to Priya. No, I meant send it to Asha."))
+    }
+
+    @Test
+    fun `russian correction works`() {
+        val out = NaturalDictation.apply("Позвони в пять. Нет, точнее, в шесть.", "ru")
+        assertEquals("В шесть.", out)
+    }
+
+    @Test
+    fun `actually inside a sentence is not a correction`() {
+        val out = en("It was actually a good film.")
+        assertEquals("It was actually a good film.", out)
+    }
+
+    @Test
+    fun `a correction with nothing after it changes nothing`() {
+        assertEquals("Hello there.", NaturalDictation.applySelfCorrection("Hello there."))
+        assertEquals("Hello there. No, actually,", NaturalDictation.applySelfCorrection("Hello there. No, actually,"))
+    }
+
+    @Test
+    fun `a correction can be turned off with fillers`() {
+        val out = NaturalDictation.apply(
+            "Go tomorrow. No, actually, go Monday.", "en",
+            NaturalDictation.Options(fillers = false, autoPunctuation = false)
+        )
+        assertTrue(out.contains("tomorrow"))
+    }
+}

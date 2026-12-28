@@ -28,6 +28,13 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -72,6 +79,10 @@ internal fun VoiceFlowPanel(
     actions: KeyboardActions? = null
 ) {
     val levels = remember { mutableStateListOf<Float>() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val edit = remember(flow) { VoiceEditSession(context, flow.aiKeys) }
+    var editing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(flow.recording) {
         if (flow.recording) {
@@ -93,6 +104,15 @@ internal fun VoiceFlowPanel(
         verticalArrangement = Arrangement.SpaceEvenly
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!editing) {
+                SmallIconButton(
+                    Icons.Outlined.Edit,
+                    tr("Голосовая правка выделенного текста"),
+                    palette,
+                    font
+                ) { edit.open(); editing = true }
+                Spacer(Modifier.width(6.dp))
+            }
             Text(
                 tr("VoiceFlow"),
                 color = palette.onLetter,
@@ -113,6 +133,7 @@ internal fun VoiceFlowPanel(
         }
 
         when {
+            editing -> EditBody(edit, palette, font, scope) { editing = false; edit.close() }
             flow.config.engine == VoiceEngineKind.SYSTEM ->
                 SystemEngineBody(flow, systemVoice, actions, palette, font, languageTag)
             flow.showHistory -> HistoryBody(flow, palette, font)
@@ -467,4 +488,101 @@ private fun formatDuration(ms: Long): String {
     val m = total / 60
     val s = total % 60
     return "%d:%02d".format(m, s)
+}
+
+/**
+ * Экран голосовой правки: выделенный текст и кнопки-операции. ИИ запускается только по нажатию,
+ * результат показывается рядом с исходным, и заменяется только по «Заменить».
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun EditBody(
+    edit: VoiceEditSession,
+    palette: KeyPalette,
+    font: FontFamily,
+    scope: CoroutineScope,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (edit.selection.isBlank()) {
+            Text(
+                tr("Выделите текст в поле, потом вернитесь сюда — подскажите, что с ним сделать"),
+                color = palette.muted,
+                fontFamily = font,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+            PillButton(tr("Закрыть"), palette.func, palette.onFunc, font, onClose)
+            return@Column
+        }
+
+        Text(
+            edit.selection.take(120) + if (edit.selection.length > 120) "…" else "",
+            color = palette.onLetter,
+            fontFamily = font,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        val ops = listOf(
+            EditOperation.SHORTER to tr("Короче"),
+            EditOperation.FIX_GRAMMAR to tr("Грамматика"),
+            EditOperation.PROFESSIONAL to tr("Деловой"),
+            EditOperation.FRIENDLY to tr("Дружелюбный"),
+            EditOperation.BULLETS to tr("Список"),
+            EditOperation.SUMMARIZE to tr("Суть")
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            ops.forEach { (op, label) ->
+                val active = edit.operation == op && !edit.busy
+                PillButton(
+                    label,
+                    if (active) palette.accent else palette.func,
+                    if (active) palette.onAccent else palette.onFunc,
+                    font
+                ) { if (!edit.busy) scope.launch { edit.run(op) } }
+            }
+        }
+
+        when {
+            edit.busy -> Text(tr("Привожу в порядок…"), color = palette.muted, fontFamily = font, fontSize = 13.sp)
+            edit.result?.canReplace == true -> {
+                Text(
+                    edit.result!!.edited,
+                    color = palette.onLetter,
+                    fontFamily = font,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(tr("Заменить"), palette.accent, palette.onAccent, font) {
+                        if (edit.replace()) onClose()
+                    }
+                    PillButton(tr("Отмена"), palette.func, palette.onFunc, font, onClose)
+                }
+            }
+            edit.error != null -> {
+                Text(edit.error!!, color = palette.accent, fontFamily = font, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(tr("Закрыть"), palette.func, palette.onFunc, font, onClose)
+                }
+            }
+            else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton(tr("Закрыть"), palette.func, palette.onFunc, font, onClose)
+            }
+        }
+    }
 }

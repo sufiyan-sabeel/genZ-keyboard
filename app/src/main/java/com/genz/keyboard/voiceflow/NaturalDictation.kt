@@ -151,7 +151,7 @@ object NaturalDictation {
         var best = -1
         for (m in SELF_CORRECTION) {
             val re = Regex("(?:^|[.!?]\\s+)" + Regex.escape(m) + "\\s*", RegexOption.IGNORE_CASE)
-            val hit = re.findFirst(text) ?: continue
+            val hit = re.find(text) ?: continue
             val cut = hit.range.last + 1
             if (cut in 1 until text.length && cut > best) best = cut
         }

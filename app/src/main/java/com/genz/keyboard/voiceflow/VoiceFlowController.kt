@@ -30,7 +30,7 @@ class VoiceFlowController(
     private val settingsProvider: () -> KeyboardSettings,
 
     /** Ключи ИИ для голосовой правки: тот же провайдер настроек, что и у чистки. */
-    val aiKeys: () -> AiKeys = { AiKeys.of(settingsProvider) },
+    val aiKeys: () -> AiKeys = { AiKeys.of(settingsProvider()) },
     /** Слушатель смены фазы: сервис по нему обновляет панель и отпускает ресурсы. */
     private val onPhase: ((Phase) -> Unit)? = null
 ) {

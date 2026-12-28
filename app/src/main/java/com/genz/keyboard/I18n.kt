@@ -1735,4 +1735,13 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Привожу в порядок…" to "Polishing…",
     "Список" to "List",
     "Суть" to "Summary",
+    // Вводный экран VoiceFlow
+    "Говорите как обычно" to "Just speak naturally",
+    "Говорите как привыкли: русский, английский, вперемешку" to "Speak the way you normally do: Russian, English, mixed",
+    "Паузы, «э-э» и повторы слов уходят сами" to "Pauses, 'uh' and repeated words go away by themselves",
+    "Поправлю словами" to "Edit in your own words",
+    "Распознавание идёт на телефоне. Текст уходит в интернет только если вы сами включили облачный движок или ключ ИИ" to "Recognition runs on the phone. Text goes to the internet only if you turn on the cloud engine or an AI key yourself",
+    "Скажите «сделай короче» — и я поправлю выделенный текст" to "Say 'make it shorter' and the selected text is edited",
+    "Смешивайте языки" to "Mix and match languages",
+    "Уберу лишнее" to "Tidy up automatically",
 )

@@ -82,6 +82,7 @@ internal fun VoiceFlowPanel(
     val context = androidx.compose.ui.platform.LocalContext.current
     val edit = remember(flow) { VoiceEditSession(context, flow.aiKeys) }
     var editing by remember { mutableStateOf(false) }
+    var intro by remember { mutableStateOf(!VoiceFlowPrefs.onboardingSeen(context)) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(flow.recording) {
@@ -133,6 +134,7 @@ internal fun VoiceFlowPanel(
         }
 
         when {
+            intro -> IntroBody(palette, font) { intro = false; VoiceFlowPrefs.markOnboardingSeen(context) }
             editing -> EditBody(edit, palette, font, scope) { editing = false; edit.close() }
             flow.config.engine == VoiceEngineKind.SYSTEM ->
                 SystemEngineBody(flow, systemVoice, actions, palette, font, languageTag)
@@ -584,5 +586,41 @@ private fun EditBody(
                 PillButton(tr("Закрыть"), palette.func, palette.onFunc, font, onClose)
             }
         }
+    }
+}
+
+/** Вводный экран: что такое естественная диктовка и что происходит с данными. */
+@Composable
+private fun IntroBody(palette: KeyPalette, font: FontFamily, onDone: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            tr("Говорите как обычно"),
+            color = palette.onLetter,
+            fontFamily = font,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 16.sp
+        )
+        listOf(
+            tr("Уберу лишнее") to tr("Паузы, «э-э» и повторы слов уходят сами"),
+            tr("Поправлю словами") to tr("Скажите «сделай короче» — и я поправлю выделенный текст"),
+            tr("Смешивайте языки") to tr("Говорите как привыкли: русский, английский, вперемешку")
+        ).forEach { (title, sub) ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(title, color = palette.onLetter, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(sub, color = palette.muted, fontFamily = font, fontSize = 12.sp)
+            }
+        }
+        Text(
+            tr("Распознавание идёт на телефоне. Текст уходит в интернет только если вы сами включили облачный движок или ключ ИИ"),
+            color = palette.muted,
+            fontFamily = font,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
+        PillButton(tr("Начать"), palette.accent, palette.onAccent, font, onDone)
     }
 }

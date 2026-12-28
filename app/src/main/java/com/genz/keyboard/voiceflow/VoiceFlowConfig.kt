@@ -111,6 +111,13 @@ object VoiceFlowPrefs {
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    /** Показали ли уже вводный экран «Говорите как обычно». */
+    fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen", false)
+
+    fun markOnboardingSeen(context: Context) {
+        prefs(context).edit().putBoolean("onboarding_seen", true).apply()
+    }
+
     fun read(context: Context): VoiceFlowConfig {
         val p = prefs(context)
         return VoiceFlowConfig(

@@ -236,6 +236,7 @@ class VoiceFlowController(
         cleanupNote = null
         progress = 0f
         blockedReason()?.let {
+            VoiceFlowDiagnostics.log("record: blocked", it)
             phase = Phase.ERROR
             error = it
             return
@@ -249,18 +250,25 @@ class VoiceFlowController(
         val e = engineFor()
         val reason = e?.notReadyReason()
         if (e != null && reason != null) {
+            VoiceFlowDiagnostics.log("record: engine not ready", "engine=${e.id} reason=$reason")
             phase = Phase.ERROR
             error = reason
             return
         }
         val started = runCatching { capture.start(scope) }.getOrDefault(false)
         if (!started) {
+            VoiceFlowDiagnostics.log("record: capture failed", "AudioRecord did not start")
             phase = Phase.ERROR
             error = tr("Микрофон занят другим приложением")
             return
         }
         phase = Phase.RECORDING
         status = tr("Говорите…")
+        // без этой строки не понять, нажимали ли микрофон вообще
+        VoiceFlowDiagnostics.log(
+            "record: start",
+            "engine=${e?.id ?: "none"} lang=$languageTag mode=${config.recordingMode} rambler=${config.ramblerMode}"
+        )
     }
 
     fun stopAndTranscribe() {
@@ -451,6 +459,7 @@ class VoiceFlowController(
     private fun transcribe(audio: SpeechAudio) {
         // повтор (retry) может прийти уже в другом поле: проверяем заново
         blockedReason()?.let {
+            VoiceFlowDiagnostics.log("record: blocked", it)
             phase = Phase.ERROR
             error = it
             return

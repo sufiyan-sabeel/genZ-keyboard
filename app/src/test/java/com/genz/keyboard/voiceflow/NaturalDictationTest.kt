@@ -176,7 +176,7 @@ class SelfCorrectionTest {
 
     @Test
     fun `i meant works too`() {
-        assertEquals("Send it to Priya.", en("Send it to Priya. No, I meant send it to Asha."))
+        assertEquals("Send it to Asha.", en("Send it to Priya. No, I meant send it to Asha."))
     }
 
     @Test

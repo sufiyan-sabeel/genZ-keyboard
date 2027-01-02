@@ -542,6 +542,7 @@ private fun VoiceDiagnosticsSection() {
     val diag = VoiceDiagnostics.rows(
         VoiceDiagnostics.Input(
             engine = engine,
+            tinyAsrModel = com.genz.keyboard.voiceflow.tinyasr.TinyAsrStore.installed(context),
             whisperLoaded = WhisperNative.loaded,
             sherpaSupportedAbi = SherpaNative.supportedAbi,
             sherpaLoaded = SherpaNative.loaded,

@@ -1,6 +1,7 @@
 package com.genz.keyboard.voiceflow
 
 import com.genz.keyboard.tr
+import com.genz.keyboard.voiceflow.tinyasr.TinyAsrNative
 
 /**
  * Диагностика движка — по выбранному движку, а не «вообще».
@@ -34,7 +35,9 @@ object VoiceDiagnostics {
         val memoryAvailableMb: Long,
         val micGranted: Boolean,
         /** Что выберет Auto прямо сейчас: «sherpa-onnx · Moonshine Tiny» или null. */
-        val autoPick: String? = null
+        val autoPick: String? = null,
+        /** Файлы модели TinyASR и silero_vad.onnx на месте. */
+        val tinyAsrModel: Boolean = false
     )
 
     /** Строки для выбранного движка. Никаких строк про движки, которые не выбраны. */
@@ -75,6 +78,20 @@ object VoiceDiagnostics {
                     else tr("В этой сборке нет libgenzwhisper.so — локальное распознавание не заработает")
                 )
                 out += modelRow(input)
+            }
+            VoiceEngineKind.TINYASR -> {
+                out += Row(
+                    Row.Kind.LIBRARY, ok = TinyAsrNative.loaded,
+                    title = if (TinyAsrNative.loaded) tr("TinyASR загружен") else tr("TinyASR недоступен"),
+                    detail = if (TinyAsrNative.loaded) tr("Нативная библиотека TinyASR в этой сборке есть")
+                    else tr("В этой сборке нет libgenztinyasr.so — движок не заработает")
+                )
+                out += Row(
+                    Row.Kind.MODEL, ok = input.tinyAsrModel,
+                    title = if (input.tinyAsrModel) tr("Модель TinyASR на месте") else tr("Модель TinyASR не скачана"),
+                    detail = if (input.tinyAsrModel) tr("Файл модели и silero_vad.onnx лежат в приватной папке")
+                    else tr("Скачайте модель TinyASR в настройках голоса")
+                )
             }
             VoiceEngineKind.SHERPA -> {
                 out += Row(

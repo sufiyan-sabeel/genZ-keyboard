@@ -1752,11 +1752,19 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "Сказанные «точка», «запятая», «вопросительный знак» и «новый абзац» превращаются в знаки. Выключено по умолчанию: «the period is long» — это слова" to "Saying 'period', 'comma', 'question mark' and 'new paragraph' turns into the symbol. Off by default: 'the period is long' is a sentence, not a sign",
     // TinyASR (этап 2 миграции)
     "TinyASR" to "TinyASR",
-    "TinyASR не принял язык «{0}»: {1}" to "TinyASR refused the language "{0}": {1}",
+    "TinyASR не принял язык «{0}»: {1}" to "TinyASR refused the language {0}: {1}",
     "TinyASR не смог загрузить модель: {0}" to "TinyASR could not load the model: {0}",
     "В этой сборке нет нативной библиотеки TinyASR" to "This build has no TinyASR native library",
     "Модель TinyASR не скачана" to "The TinyASR model is not downloaded",
     "На телефоне (TinyASR)" to "On the phone (TinyASR)",
     "Не хватает файла silero_vad.onnx" to "The silero_vad.onnx file is missing",
     "причина неизвестна" to "reason unknown",
+    // TinyASR: строки диагностики
+    "TinyASR загружен" to "TinyASR loaded",
+    "TinyASR недоступен" to "TinyASR unavailable",
+    "Нативная библиотека TinyASR в этой сборке есть" to "The TinyASR native library is in this build",
+    "В этой сборке нет libgenztinyasr.so — движок не заработает" to "This build has no libgenztinyasr.so — the engine cannot work",
+    "Модель TinyASR на месте" to "The TinyASR model is in place",
+    "Файл модели и silero_vad.onnx лежат в приватной папке" to "The model file and silero_vad.onnx are in private storage",
+    "Скачайте модель TinyASR в настройках голоса" to "Download the TinyASR model in the voice settings",
 )

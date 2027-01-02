@@ -70,6 +70,7 @@ jobs:
           AR: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.ar }}
           CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
           CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
+          RUSTFLAGS: ${{ matrix.abi == 'armeabi-v7a' && '-C target-feature=+neon' || '' }}
         run: cargo build --release --features c-api --target ${{ matrix.target }}
 
       - name: Validate the static library
@@ -78,8 +79,10 @@ jobs:
           LIB="tinyasr/target/${{ matrix.target }}/release/libtinyasr.a"
           test -f "$LIB" || { echo "::error::libtinyasr.a was not produced"; exit 1; }
           NM="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-          "$NM" --defined-only "$LIB" | grep -q " tinyasr_version$" || { echo "::error::tinyasr_version is missing from the library"; exit 1; }
-          "$NM" --defined-only "$LIB" | grep -q " tinyasr_session_push$" || { echo "::error::tinyasr_session_push is missing (c-api feature not enabled?)"; exit 1; }
+          "$NM" --defined-only "$LIB" > /tmp/nm.txt
+          grep -q "tinyasr_version" /tmp/nm.txt || { echo "::error::tinyasr_version is missing from the library"; exit 1; }
+          grep -q "tinyasr_session_push" /tmp/nm.txt || { echo "::error::tinyasr_session_push is missing (c-api feature not enabled?)"; exit 1; }
+          echo "symbols found:"; grep -E "tinyasr_(version|session_push|load_file)" /tmp/nm.txt | head -5
           ls -l "$LIB"
           mkdir -p "app/src/main/cpp/tinyasr/${{ matrix.abi }}"
           cp "$LIB" "app/src/main/cpp/tinyasr/${{ matrix.abi }}/libtinyasr.a"

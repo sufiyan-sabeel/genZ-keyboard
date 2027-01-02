@@ -61,7 +61,12 @@ jobs:
           echo "NDK_HOME=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Fetch TinyASR
-        run: git clone --depth 1 --branch "$TINYASR_REF" "$TINYASR_REPO" tinyasr
+        run: |
+          # кэш cargo создаёт tinyasr/target — клонируем только если исходников ещё нет
+          if [ ! -d tinyasr/.git ]; then
+            rm -rf tinyasr
+            git clone --depth 1 --branch "$TINYASR_REF" "$TINYASR_REPO" tinyasr
+          fi
 
       - name: Build libtinyasr.a (${{ matrix.abi }})
         working-directory: tinyasr

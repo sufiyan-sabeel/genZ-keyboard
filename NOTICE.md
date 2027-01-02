@@ -42,3 +42,33 @@ below to be kept.
 Jetpack Compose, AndroidX, Material 3, Coil, Rhino (Mozilla), the Anthropic Java SDK and ML Kit
 are used under their respective licences (Apache 2.0, MPL 2.0 and commercial terms as
 applicable). Their licence texts ship inside the APK metadata where the library provides them.
+
+
+## whisper.cpp (GenZ VoiceFlow)
+
+On-device speech recognition uses **whisper.cpp**, © 2022–2024 Georgi Gerganov and contributors,
+MIT License, vendored at v1.7.4 (commit 8a9ad7844d6e2a10cddf4b92de4089d7ac2b14a9) under
+`app/src/main/cpp/whisper.cpp/`. The licence text is kept next to the sources as
+`app/src/main/cpp/whisper.cpp/LICENSE`. The bundled `ggml` library is part of the same project.
+
+Speech models are **not** bundled: the user downloads them from `huggingface.co/ggerganov/whisper.cpp`
+and the app verifies size and SHA-256 before use.
+
+A per-component table is in `docs/OPEN-SOURCE.md`.
+
+
+## sherpa-onnx and ONNX Runtime (VoiceFlow, sherpa engine)
+
+The optional on-device engine uses **sherpa-onnx** (Apache License 2.0,
+https://github.com/k2-fsa/sherpa-onnx) — the same engine the Phone Whisper project uses. Its Android
+binaries are redistributed unmodified from the official release
+`sherpa-onnx-v2.0.4-android.tar.bz2` under `app/src/main/jniLibs/{arm64-v8a, armeabi-v7a}/`:
+
+- `libsherpa-onnx-jni.so` — Apache-2.0
+- `libonnxruntime.so` — ONNX Runtime, MIT License
+
+The Kotlin bindings under `app/src/main/java/com/k2fsa/sherpa/onnx/` are the official v2.0.4
+`sherpa-onnx/kotlin-api` files, Apache-2.0, kept as published.
+
+Model archives are **not** bundled: the user downloads them from the sherpa-onnx release page, and
+each model keeps its own licence inside its directory (`LICENSE` is extracted next to the weights).

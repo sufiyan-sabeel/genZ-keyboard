@@ -133,6 +133,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.genz.keyboard.voiceflow.VoiceSettingsPage
 
 // ============================================================================
 // 11. ЭКРАН НАСТРОЕК В СТИЛЕ MATERIAL 3 EXPRESSIVE (ANDROID 16)
@@ -182,10 +183,12 @@ enum class SettingsPage(val title: String, val subtitle: String, val icon: Image
     THEME_EDITOR("Редактор темы", "Всё оформление: фон, клавиши, форма, тени, шрифт", Icons.Rounded.Brush, ExpressiveShapePreset.SUNNY_8),
     COLORS("Цвета и фон", "Акцентный цвет, палитра Material You, цвета клавиш, картинка и размытие", Icons.Rounded.ColorLens, ExpressiveShapePreset.FLOWER_6),
     KEYS("Клавиши и шрифт", "Размер, шрифт, кнопки у пробела, ряд цифр, одна рука, свои места клавиш", Icons.Rounded.Keyboard, ExpressiveShapePreset.CLOVER_4),
+    KEY_VARIANTS("Свои символы", "Что появляется при удержании клавиши: свои наборы символов", Icons.Rounded.TouchApp, ExpressiveShapePreset.COOKIE_12),
     LAYOUT("Свои места клавиш", "Поменяйте местами любые клавиши: буквы, цифры, пробел, запятую, эмодзи…", Icons.Rounded.SwapHoriz, ExpressiveShapePreset.SUNNY_8),
     ANIMATIONS("Анимации", "Нажатие клавиш, свои анимации, скорость, подсказки и панели", Icons.Rounded.Animation, ExpressiveShapePreset.CLOVER_4),
     TOOLBAR("Панель, эмодзи и иконки", "Кнопки панели инструментов, стиль эмодзи, свои иконки", Icons.Rounded.DragIndicator, ExpressiveShapePreset.FLOWER_6),
     LANGUAGES("Языки", "Раскладки, китайский и японский ввод, словари подсказок", Icons.Rounded.Language, ExpressiveShapePreset.COOKIE_12),
+    VOICE("Голос (VoiceFlow)", "Диктовка на телефоне, модели whisper, команды, история", Icons.Rounded.Mic, ExpressiveShapePreset.SUNNY_8),
     COMMUNITY("Community", "Browse, publish and rate keyboard themes", Icons.Rounded.Language, ExpressiveShapePreset.FLOWER_6),
     MY_WORDS("Мой словарь", "Добавьте свои слова: с диакритикой, имена, термины", Icons.Rounded.MenuBook, ExpressiveShapePreset.SUNNY_8),
     TYPING("Подсказки и исправления", "Автоисправление, тире, заглавные буквы, ИИ-исправление, инкогнито", Icons.Rounded.Spellcheck, ExpressiveShapePreset.SUNNY_8),
@@ -369,6 +372,7 @@ internal fun SettingsPageScaffold(
                     SettingsPage.COLORS -> ColorsPage(settings)
                     SettingsPage.COMMUNITY -> CommunityScreen(onBack = { onNavigate(SettingsPage.HOME) })
                     SettingsPage.KEYS -> KeysPage(settings, onNavigate)
+                    SettingsPage.KEY_VARIANTS -> UserVariantsPage(settings)
                     SettingsPage.LAYOUT -> LayoutEditorPage(settings)
                     SettingsPage.TOOLBAR -> {
                         ToolbarPage(settings)
@@ -376,6 +380,7 @@ internal fun SettingsPageScaffold(
                     }
                     SettingsPage.LANGUAGES -> LanguagesPage(settings)
                     SettingsPage.MY_WORDS -> MyWordsPage(settings)
+                    SettingsPage.VOICE -> VoiceSettingsPage(settings)
                     SettingsPage.TYPING -> TypingPage(settings, SettingsPage.TYPING)
                     SettingsPage.GESTURES -> TypingPage(settings, SettingsPage.GESTURES)
                     SettingsPage.CLIPBOARD -> TypingPage(settings, SettingsPage.CLIPBOARD)
@@ -472,7 +477,8 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
     ThemeToggleItem(settings)
     val groups = listOf(
         "Обновление" to listOf(SettingsPage.WHATS_NEW),
-        "Внешний вид" to listOf(SettingsPage.THEMES, SettingsPage.COLORS, SettingsPage.KEYS, SettingsPage.LAYOUT, SettingsPage.ANIMATIONS, SettingsPage.TOOLBAR),
+        "Внешний вид" to listOf(SettingsPage.THEMES, SettingsPage.COLORS, SettingsPage.KEYS, SettingsPage.KEY_VARIANTS, SettingsPage.LAYOUT, SettingsPage.ANIMATIONS, SettingsPage.TOOLBAR),
+        "Голос" to listOf(SettingsPage.VOICE),
         "Набор текста" to listOf(SettingsPage.LANGUAGES, SettingsPage.MY_WORDS, SettingsPage.TYPING, SettingsPage.GESTURES, SettingsPage.CLIPBOARD),
         "Отклик и расширения" to listOf(SettingsPage.FEEDBACK, SettingsPage.POWER, SettingsPage.PLUGINS),
         "Прочее" to listOf(SettingsPage.BACKUP, SettingsPage.ABOUT)
@@ -486,7 +492,7 @@ internal fun HomePage(settings: KeyboardSettings, onNavigate: (SettingsPage) -> 
             }
             if (SettingsPage.BACKUP in pages) ChoiceItem(
                 Icons.Rounded.Translate, "Язык приложения", null,
-                listOf("SYSTEM" to "Как в системе", "en" to "English"), settings.appLanguage
+                listOf("SYSTEM" to tr("Как в системе"), "en" to "English"), settings.appLanguage
             ) { v -> KeyboardPrefs.edit(context) { putString("app_language", v) } }
         }
     }

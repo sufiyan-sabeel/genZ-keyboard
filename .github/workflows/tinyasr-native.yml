@@ -1,0 +1,101 @@
+name: TinyASR native
+
+# Собирает libtinyasr.a (Rust, C API) под Android и кладёт её рядом с заголовками.
+# Отдельный workflow: обычная сборка APK не зависит от Rust, пока библиотеки нет.
+on:
+  push:
+    branches: [ "feature/tinyasr-migration" ]
+  pull_request:
+    branches: [ "main" ]
+    paths: [ "app/src/main/cpp/tinyasr_jni.cpp", ".github/workflows/tinyasr-native.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
+  # Зафиксированный коммит: сборка должна быть воспроизводимой
+  TINYASR_REF: main
+  NDK_VERSION: "27.0.12077973"
+
+jobs:
+  build:
+    name: TinyASR ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+            cc: aarch64-linux-android24-clang
+            ar: llvm-ar
+          - abi: armeabi-v7a
+            target: armv7-linux-androideabi
+            cc: armv7a-linux-androideabi24-clang
+            ar: llvm-ar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tinyasr/target
+          key: tinyasr-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install Android NDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR=$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Fetch TinyASR
+        run: |
+          # кэш cargo создаёт tinyasr/target — клонируем только если исходников ещё нет
+          if [ ! -d tinyasr/.git ]; then
+            rm -rf tinyasr
+            git clone --depth 1 --branch "$TINYASR_REF" "$TINYASR_REPO" tinyasr
+          fi
+
+      - name: Build libtinyasr.a (${{ matrix.abi }})
+        working-directory: tinyasr
+        env:
+          CC: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.cc }}
+          AR: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.ar }}
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER: ${{ env.NDK_HOME }}/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang
+          RUSTFLAGS: ${{ matrix.abi == 'armeabi-v7a' && '-C target-feature=+neon' || '' }}
+        run: cargo build --release --features c-api --target ${{ matrix.target }}
+
+      - name: Validate the static library
+        run: |
+          set -euo pipefail
+          LIB="tinyasr/target/${{ matrix.target }}/release/libtinyasr.a"
+          test -f "$LIB" || { echo "::error::libtinyasr.a was not produced"; exit 1; }
+          NM="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$NM" --defined-only "$LIB" > /tmp/nm.txt
+          grep -q "tinyasr_version" /tmp/nm.txt || { echo "::error::tinyasr_version is missing from the library"; exit 1; }
+          grep -q "tinyasr_session_push" /tmp/nm.txt || { echo "::error::tinyasr_session_push is missing (c-api feature not enabled?)"; exit 1; }
+          echo "symbols found:"; grep -E "tinyasr_(version|session_push|load_file)" /tmp/nm.txt | head -5
+          ls -l "$LIB"
+          mkdir -p "app/src/main/cpp/tinyasr/${{ matrix.abi }}"
+          cp "$LIB" "app/src/main/cpp/tinyasr/${{ matrix.abi }}/libtinyasr.a"
+          cp tinyasr/include/tinyasr.h tinyasr/include/tinylid.h "app/src/main/cpp/tinyasr/${{ matrix.abi }}/"
+
+      - name: Upload the static library
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-${{ matrix.abi }}
+          path: app/src/main/cpp/tinyasr/${{ matrix.abi }}/
+          if-no-files-found: error

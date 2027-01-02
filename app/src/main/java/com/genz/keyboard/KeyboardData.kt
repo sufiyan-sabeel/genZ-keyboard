@@ -165,6 +165,11 @@ data class KeyModel(
     val action: String? = null
 ) {
     fun variants(upper: Boolean): List<String> {
+        // свой набор символов при удержании — осознанный выбор пользователя, он важнее всего,
+        // но только для буквенных клавиш: пробел или «123» свой набор не переопределяет
+        if (type == KeyType.CHARACTER || customVariants != null) {
+            UserVariants.variants(label, upper)?.let { return it }
+        }
         if (customVariants != null) return if (upper) customVariants.map { upperOf(it) } else customVariants
         if (type != KeyType.CHARACTER) return extraVariants
         PluginRepository.variants[label.lowercase()]?.let { v -> return if (upper) v.map { upperOf(it) } else v }

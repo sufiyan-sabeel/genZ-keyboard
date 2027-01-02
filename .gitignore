@@ -25,3 +25,6 @@ CLAUDE.md
 CLAUDE.local.md
 AGENTS.md
 .claude/
+
+# TinyASR: статическую библиотеку собирает CI, в репозиторий она не попадает
+app/src/main/cpp/tinyasr/

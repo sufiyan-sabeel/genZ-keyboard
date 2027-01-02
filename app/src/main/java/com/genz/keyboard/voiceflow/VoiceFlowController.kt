@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import com.genz.keyboard.AiKeys
 import com.genz.keyboard.KeyboardSettings
 import com.genz.keyboard.tr
+import com.genz.keyboard.voiceflow.tinyasr.TinyAsrEngine
+import com.genz.keyboard.voiceflow.tinyasr.TinyAsrStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -187,6 +189,7 @@ class VoiceFlowController(
             VoiceEngineKind.SYSTEM -> tr("Системное распознавание")
             VoiceEngineKind.LOCAL -> tr("whisper.cpp · {0}", WhisperModelManager.byId(config.modelId).title)
             VoiceEngineKind.SHERPA -> tr("sherpa-onnx · {0}", SherpaModelManager.byId(config.sherpaModelId).title)
+            VoiceEngineKind.TINYASR -> tr("TinyASR")
             VoiceEngineKind.CLOUD -> tr("Облако · {0}", cloudName())
         }
         status = blockedReason() ?: idleStatus()
@@ -206,6 +209,7 @@ class VoiceFlowController(
             VoiceEngineKind.SYSTEM -> tr("Нажмите на микрофон и говорите")
             VoiceEngineKind.LOCAL -> tr("Нажмите на микрофон: запись не покидает телефон")
             VoiceEngineKind.SHERPA -> tr("Нажмите на микрофон: запись не покидает телефон")
+            VoiceEngineKind.TINYASR -> tr("Нажмите на микрофон: запись не покидает телефон")
             VoiceEngineKind.CLOUD -> tr("Нажмите на микрофон: звук уйдёт в {0}", cloudName())
         }
 
@@ -416,6 +420,12 @@ class VoiceFlowController(
         VoiceEngineKind.SYSTEM -> null
         VoiceEngineKind.LOCAL -> WhisperEngine(context, config.modelId)
         VoiceEngineKind.SHERPA -> SherpaSpeechEngine(context, config.sherpaModelId)
+        VoiceEngineKind.TINYASR -> TinyAsrEngine(
+            context,
+            TinyAsrStore.modelFile(context),
+            TinyAsrStore.vadFile(context),
+            config.languageTag
+        )
         VoiceEngineKind.CLOUD -> CloudSpeechEngine(AiKeys.of(settingsProvider()), config.cloudBaseUrl, config.cloudModel)
         VoiceEngineKind.AUTO -> autoEngine()
     }

@@ -16,6 +16,9 @@ enum class VoiceEngineKind(val id: String) {
     /** sherpa-onnx на телефоне (движок из Phone Whisper): тоже без интернета. */
     SHERPA("sherpa"),
 
+    /** TinyASR (Rust, C API через JNI): локально, живая расшифровка. */
+    TINYASR("tinyasr"),
+
     /** Любой сервис с API как у OpenAI (`/audio/transcriptions`), ключ пользователя. */
     CLOUD("cloud");
 

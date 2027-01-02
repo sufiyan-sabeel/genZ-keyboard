@@ -103,6 +103,7 @@ internal fun VoiceFlowSettingsSection(settings: KeyboardSettings) {
                 VoiceEngineKind.SHERPA.id to tr("sherpa-onnx"),
                 VoiceEngineKind.LOCAL.id to tr("whisper.cpp"),
                 VoiceEngineKind.SYSTEM.id to tr("Системное"),
+                VoiceEngineKind.TINYASR.id to tr("TinyASR"),
                 VoiceEngineKind.CLOUD.id to tr("Облако")
             ),
             cfg.engine.id

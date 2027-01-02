@@ -17,7 +17,7 @@ import org.json.JSONObject
  */
 object TinyAsrEvents {
 
-    data class Word(val text: String, val join: Boolean)
+    data class Word(val text: String, val join: Boolean = false)
 
     /** Что пришло в одном ответе push/finish. */
     data class Batch(
